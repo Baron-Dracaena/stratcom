@@ -1,0 +1,8 @@
+# StratCom watchlist example. Copy to watchlist.txt (gitignored) and list your own funds.
+# One per line: SYMBOL[, label[, unit]]   unit = pct (default), bp or pt
+# Prefix fred: for a FRED series, e.g. a yield in basis points.
+# Then run: python tools/build_analogs.py
+XOP, Oil and gas producers (XOP)
+BNO, Brent oil fund (BNO)
+SEA, Global shipping ETF (SEA)
+fred:DGS30, 30Y Treasury yield, bp

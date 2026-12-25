@@ -1,0 +1,259 @@
+/* ============================================================================
+   STRATCOM v5.0 // "OBSERVATORY" SKIN (7 Dec 2026)
+   Loaded after hud.css; it re-skins, it does not re-wire. Every id and class the
+   JavaScript reads is untouched.
+
+   The idea: the map is the instrument and everything else floats over it.
+     - glass panels: the night chart shows through the blades (desktop only; phones
+       keep opaque panels, see hud.css section 6, for frame rate)
+     - colour still means state: green open, amber contested, red blockaded,
+       bronze-gold the corridor route, ivory chalk what you selected
+     - motion means something is live: the route flows in its direction of travel,
+       blockaded gates and flashpoints breathe
+     - prefers-reduced-motion switches every animation off
+   Contents: 1 tokens  2 ground and atmosphere  3 header  4 blades  5 cards and controls
+             6 map symbols and motion  7 (add-on layers)  8 popups  9 v5 widgets
+             (palette, intro, sitrep, toasts)  10 reduced motion
+   ============================================================================ */
+
+/* ---- 1. TOKENS ------------------------------------------------------------ */
+:root {
+  --glass: rgba(10, 16, 34, 0.70);
+  --glass-strong: rgba(9, 14, 30, 0.86);
+  --glass-line: rgba(236, 230, 216, 0.10);
+  --glass-line-hi: rgba(236, 230, 216, 0.22);
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 42%);
+  --bronze: #D9B064;
+  --bronze-dim: rgba(217, 176, 100, 0.35);
+  --ink: #050913;
+  --r-lg: 14px;
+  --r-md: 9px;
+  --r-sm: 6px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --shadow-float: 0 24px 60px rgba(2, 5, 14, 0.55), 0 2px 8px rgba(2, 5, 14, 0.45);
+}
+
+/* ---- 2. GROUND AND ATMOSPHERE --------------------------------------------- */
+html, body { background: var(--ink); }
+.leaflet-container { background: #121B3D !important; }
+/* night chart, a touch deeper and cooler than v4.6 */
+.tactical-osm-tiles { filter: invert(100%) hue-rotate(200deg) brightness(78%) contrast(118%) saturate(38%) !important; }
+.leaflet-tile-pane { opacity: 0.74; }
+/* atmosphere over the basemap tiles but under every drawn layer (Leaflet panes: tiles 200,
+   overlays 400, markers 600, popups 700): vignette + the faintest grain. Never catches the mouse. */
+#map::before, #map::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 250;
+}
+#map::before {
+  background:
+    radial-gradient(ellipse 120% 90% at 50% 45%, transparent 55%, rgba(3, 6, 16, 0.55) 100%),
+    linear-gradient(180deg, rgba(3, 6, 16, 0.35), transparent 14%, transparent 86%, rgba(3, 6, 16, 0.45));
+}
+#map::after {
+  opacity: 0.05; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.marking-banner { background: transparent !important; border: 0 !important; color: rgba(169, 176, 194, 0.55) !important; z-index: 600; }
+
+/* ---- 3. HEADER ------------------------------------------------------------- */
+@media (min-width: 1024px) {
+  .top-command-bar {
+    left: 12px; right: 12px; border-radius: var(--r-lg);
+    background: var(--glass); border: 1px solid var(--glass-line);
+    backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+    box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    padding: 8px 14px;
+  }
+  .top-command-bar::after {   /* bronze hairline that fades at both ends */
+    content: ''; position: absolute; left: 18px; right: 18px; bottom: -1px; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, var(--bronze-dim) 20%, rgba(217, 176, 100, 0.55) 50%, var(--bronze-dim) 80%, transparent);
+  }
+}
+.brand-title { letter-spacing: 0.16em; background: linear-gradient(180deg, #F6F1E6, #CFC5AE); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.brand-title .brand-ver { -webkit-text-fill-color: var(--text-secondary); }
+.status-beacon { position: relative; outline: none; box-shadow: 0 0 0 0 rgba(79, 176, 124, 0.6); animation: v5-beacon 2.4s var(--ease-out) infinite; }
+@keyframes v5-beacon { 0% { box-shadow: 0 0 0 0 rgba(79, 176, 124, 0.55); } 70% { box-shadow: 0 0 0 9px rgba(79, 176, 124, 0); } 100% { box-shadow: 0 0 0 0 rgba(79, 176, 124, 0); } }
+
+.theater-pill, .layer-chip { border-radius: 999px; padding: 4px 10px; font-size: 11.5px; transition: color .18s, background .18s, border-color .18s, transform .18s var(--ease-out); }
+.theater-pill:hover, .layer-chip:hover { transform: translateY(-1px); }
+.theater-pill.active, .layer-chip.active {
+  background: rgba(236, 230, 216, 0.11); box-shadow: inset 0 0 0 1px rgba(236, 230, 216, 0.28), 0 0 18px rgba(236, 230, 216, 0.06);
+  border-color: transparent;
+}
+.theater-pill.active { background: linear-gradient(180deg, rgba(217, 176, 100, 0.22), rgba(217, 176, 100, 0.10)); box-shadow: inset 0 0 0 1px rgba(217, 176, 100, 0.55); color: #F3E6C8; }
+.v5-sitrow { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.v5-sitrep {
+  display: inline-flex; align-items: center; gap: 9px; padding: 2px 9px; border-radius: 999px; background: rgba(236, 230, 216, 0.04);
+  border: 1px solid var(--glass-line); font: 500 11px var(--font-sans); color: var(--text-secondary); white-space: nowrap; cursor: pointer;
+}
+.v5-sitrep:hover { border-color: var(--glass-line-hi); }
+.v5-sitrep b { font-weight: 600; color: var(--text-primary); }
+.v5-sitrep .d { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 3px; }
+.v5-sitrep .d.o { background: var(--emerald); } .v5-sitrep .d.c { background: var(--amber); } .v5-sitrep .d.b { background: var(--crimson); }
+.v5-kbd-hint { margin-left: 0; font-size: 10.5px; color: var(--text-muted); border: 1px solid var(--glass-line); border-radius: 5px; padding: 1px 5px; }
+
+/* ---- 4. BLADES ------------------------------------------------------------- */
+@media (min-width: 1024px) {
+  .hud-blade {
+    border-radius: var(--r-lg); background: var(--glass); border: 1px solid var(--glass-line);
+    backdrop-filter: blur(20px) saturate(135%); -webkit-backdrop-filter: blur(20px) saturate(135%);
+    box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    top: calc(var(--banner-h) + 104px); bottom: calc(var(--banner-h) + 62px); width: 372px;
+  }
+  /* v4.6 corner ticks off; the top edge gets a soft sheen instead */
+  .hud-blade::before { content: ''; position: absolute; inset: 0; width: auto; height: auto; border: 0; background: var(--glass-sheen);
+    pointer-events: none; border-radius: inherit; z-index: 0; }
+  .hud-blade::after { display: none; }
+  .blade-left { left: 12px; } .blade-right { right: 12px; }
+  body.hud-hidden .blade-left { transform: translateX(-112%) scale(0.98); }
+  body.hud-hidden .blade-right { transform: translateX(112%) scale(0.98); }
+}
+.blade-tabs { background: transparent; border-bottom: 1px solid var(--glass-line); padding: 6px 6px 0; gap: 2px;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); position: relative; z-index: 1; }
+.blade-tab { border-radius: 9px 9px 0 0; position: relative; transition: color .18s, background .18s; }
+.blade-tab:hover { color: var(--text-primary); background: rgba(236, 230, 216, 0.04); }
+.blade-tab.active { background: rgba(236, 230, 216, 0.06); box-shadow: none; }
+.blade-tab.active::after {
+  content: ''; position: absolute; left: 22%; right: 22%; bottom: -1px; height: 2px; border-radius: 2px;
+  background: var(--bronze); box-shadow: 0 0 12px rgba(217, 176, 100, 0.65);
+}
+.blade-body { padding: 14px; scrollbar-width: thin; scrollbar-color: rgba(217, 176, 100, 0.35) transparent; }
+.blade-body.active { animation: v5-rise .28s var(--ease-out); }
+@keyframes v5-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.blade-body::-webkit-scrollbar { width: 6px; }
+.blade-body::-webkit-scrollbar-thumb { background: rgba(217, 176, 100, 0.28); border-radius: 6px; }
+
+/* ---- 5. CARDS AND CONTROLS ------------------------------------------------- */
+.intel-card {
+  border-radius: var(--r-md); background: rgba(16, 24, 48, 0.62); border: 1px solid var(--glass-line);
+  transition: border-color .18s, background .18s, transform .18s var(--ease-out), box-shadow .18s;
+}
+.intel-card:hover { transform: translateY(-1px); border-color: var(--glass-line-hi); background: rgba(22, 32, 62, 0.72); box-shadow: 0 8px 24px rgba(2, 5, 14, 0.35); }
+.gate-card { position: relative; padding-left: 14px; overflow: hidden; }
+.gate-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--emerald); opacity: .8; }
+.gate-card.st-contested::before { background: var(--amber); }
+.gate-card.st-blockaded::before { background: var(--crimson); box-shadow: 0 0 14px rgba(226, 100, 92, 0.7); }
+.gate-card.st-blockaded { background: linear-gradient(90deg, rgba(226, 100, 92, 0.10), rgba(16, 24, 48, 0.62) 40%); }
+.gate-btn { border-radius: var(--r-sm); transition: background .15s, border-color .15s, color .15s, transform .12s; }
+.gate-btn:active { transform: scale(0.97); }
+.btn-reset { border-radius: var(--r-sm); }
+.section-banner { letter-spacing: 0.06em; }
+select, .kin-select { border-radius: var(--r-sm); }
+.kinematic-bar {
+  border-radius: 999px; padding: 7px 18px; background: var(--glass); border: 1px solid var(--glass-line);
+  box-shadow: var(--shadow-float);
+}
+@media (min-width: 1024px) {
+  .kinematic-bar { backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%); bottom: calc(var(--banner-h) + 10px); }
+}
+.kin-btn { border-radius: 999px; padding: 3px 9px; }
+.kin-btn.active { background: rgba(217, 176, 100, 0.18); border-color: rgba(217, 176, 100, 0.6); color: #F3E6C8; }
+
+/* ---- 6. MAP SYMBOLS AND MOTION -------------------------------------------- */
+/* the corridor route flows from origin to destination; its glow is the halo under it */
+path.route-flow { animation: v5-flow 1.1s linear infinite; filter: drop-shadow(0 0 4px rgba(217, 176, 100, 0.85)); }
+path.route-glow { filter: blur(3px); }
+path.route-baseline { animation: v5-flow 2.6s linear infinite reverse; }
+@keyframes v5-flow { to { stroke-dashoffset: -32; } }
+
+.gate-marker { border-radius: 6px; box-shadow: 0 6px 18px rgba(2, 5, 14, 0.55); position: relative; }
+.gate-marker.blockaded::before, .gate-marker.contested::before {
+  content: ''; position: absolute; left: -2px; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -2px;
+  border-radius: 50%; pointer-events: none;
+}
+.gate-marker.blockaded::before { box-shadow: 0 0 0 0 rgba(226, 100, 92, 0.7); animation: v5-ping 1.8s var(--ease-out) infinite; }
+.gate-marker.contested::before { box-shadow: 0 0 0 0 rgba(229, 154, 58, 0.55); animation: v5-ping 3.2s var(--ease-out) infinite; }
+@keyframes v5-ping { 0% { box-shadow: 0 0 0 0 var(--ping, rgba(226, 100, 92, 0.6)); } 100% { box-shadow: 0 0 0 22px rgba(226, 100, 92, 0); } }
+.gate-marker.contested::before { --ping: rgba(229, 154, 58, 0.5); }
+.conflict-pulse { animation: v5-breathe 2.8s ease-in-out infinite; }
+@keyframes v5-breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(226, 100, 92, 0.0); } 50% { box-shadow: 0 0 0 6px rgba(226, 100, 92, 0.22); } }
+.nation-pill { border-radius: 999px !important; padding: 2px 8px; backdrop-filter: blur(6px); background: rgba(8, 13, 28, 0.82); }
+.grat-label { border-radius: 4px; background: rgba(5, 9, 19, 0.55); }
+
+/* ---- 7. (add-on layers carry their own stylesheet) ------------------------ */
+
+/* ---- 8. POPUPS ------------------------------------------------------------- */
+.leaflet-popup-content-wrapper {
+  border-radius: 12px !important; background: var(--glass-strong) !important; border: 1px solid var(--glass-line-hi) !important;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--shadow-float) !important;
+}
+.leaflet-popup-tip { background: var(--glass-strong) !important; }
+.leaflet-popup { animation: v5-pop .22s var(--ease-out); }
+@keyframes v5-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+
+/* ---- 9. v5 WIDGETS --------------------------------------------------------- */
+/* 9.1 command palette */
+.v5-palette-back { position: fixed; inset: 0; z-index: 3000; background: rgba(3, 6, 16, 0.45); backdrop-filter: blur(3px);
+  display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; }
+.v5-palette-back[hidden] { display: none; }
+.v5-palette {
+  width: min(640px, calc(100vw - 32px)); border-radius: 16px; overflow: hidden; background: var(--glass-strong);
+  border: 1px solid var(--glass-line-hi); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(217, 176, 100, 0.12);
+  backdrop-filter: blur(22px) saturate(150%); -webkit-backdrop-filter: blur(22px) saturate(150%); animation: v5-pop .2s var(--ease-out);
+}
+.v5-palette input {
+  width: 100%; background: transparent; border: 0; outline: 0; color: var(--text-primary); padding: 18px 20px 14px;
+  font-family: var(--font-serif); font-size: 22px; border-bottom: 1px solid var(--glass-line);
+}
+.v5-palette input::placeholder { color: rgba(169, 176, 194, 0.55); }
+.v5-pal-list { max-height: 52vh; overflow-y: auto; padding: 6px; scrollbar-width: thin; }
+.v5-pal-item { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 10px; cursor: pointer; color: var(--text-secondary); }
+.v5-pal-item .ic { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; background: rgba(236, 230, 216, 0.06); color: var(--text-primary); }
+.v5-pal-item .t { color: var(--text-primary); font-size: 13.5px; }
+.v5-pal-item .t small { color: var(--text-muted); font-size: 11.5px; margin-left: 8px; }
+.v5-pal-item .k { font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .08em; }
+.v5-pal-item.sel { background: linear-gradient(90deg, rgba(217, 176, 100, 0.18), rgba(217, 176, 100, 0.04)); box-shadow: inset 2px 0 0 var(--bronze); }
+.v5-pal-item mark { background: none; color: #F3E6C8; font-weight: 600; }
+.v5-pal-foot { display: flex; gap: 14px; padding: 9px 16px; border-top: 1px solid var(--glass-line); font-size: 11px; color: var(--text-muted); }
+.v5-pal-foot kbd, .v5-help kbd { font-family: var(--font-sans); font-size: 10.5px; border: 1px solid var(--glass-line-hi); border-radius: 5px; padding: 0 5px; color: var(--text-secondary); }
+.v5-pal-empty { padding: 22px; text-align: center; color: var(--text-muted); }
+
+/* 9.2 intro: the console comes up once per session */
+.v5-intro { position: fixed; inset: 0; z-index: 4000; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 45%, #0E1630 0%, #03060F 70%);
+  transition: opacity .7s ease, visibility .7s; }
+.v5-intro.out { opacity: 0; visibility: hidden; }
+.v5-intro .box { width: min(520px, 86vw); }
+.v5-intro .mark { font-family: var(--font-serif); font-size: 40px; letter-spacing: .32em; color: #F3EEE3; text-align: center; }
+.v5-intro .sub { text-align: center; color: var(--text-muted); font-size: 12px; letter-spacing: .3em; margin: 6px 0 26px; text-transform: uppercase; }
+.v5-intro .orbit { width: 120px; height: 120px; margin: 0 auto 22px; position: relative; }
+.v5-intro .orbit i { position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(217, 176, 100, 0.35); }
+.v5-intro .orbit i:nth-child(2) { inset: 18px; border-color: rgba(236, 230, 216, 0.18); }
+.v5-intro .orbit i:nth-child(3) { inset: 44px; background: radial-gradient(circle, rgba(217, 176, 100, 0.6), rgba(217, 176, 100, 0) 70%); border: 0; }
+.v5-intro .orbit b { position: absolute; left: 50%; top: -3px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--bronze);
+  box-shadow: 0 0 10px var(--bronze); transform-origin: 3px 63px; animation: v5-orbit 2.2s linear infinite; }
+@keyframes v5-orbit { to { transform: rotate(360deg); } }
+.v5-intro .lines { font-size: 12px; color: var(--text-secondary); min-height: 110px; }
+.v5-intro .lines div { opacity: 0; transform: translateY(4px); transition: opacity .25s, transform .25s; padding: 2px 0; display: flex; justify-content: space-between; }
+.v5-intro .lines div.on { opacity: 1; transform: none; }
+.v5-intro .lines div span:last-child { color: #8FD1AB; }
+.v5-intro .bar { height: 2px; background: rgba(236, 230, 216, 0.08); border-radius: 2px; overflow: hidden; margin-top: 14px; }
+.v5-intro .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, transparent, var(--bronze)); transition: width .3s ease; }
+.v5-intro .skip { text-align: center; margin-top: 16px; font-size: 11px; color: var(--text-muted); }
+
+/* 9.3 toasts: one line when something changes (a gate, a layer, an origin) */
+.v5-toasts { position: fixed; left: 50%; bottom: calc(var(--banner-h) + 64px); transform: translateX(-50%); z-index: 2500; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+.v5-toast { padding: 7px 14px; border-radius: 999px; background: var(--glass-strong); border: 1px solid var(--glass-line-hi); color: var(--text-primary);
+  font-size: 12px; box-shadow: var(--shadow-float); animation: v5-toast 2.6s var(--ease-out) forwards; white-space: nowrap; }
+.v5-toast i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: var(--bronze); }
+.v5-toast.open i { background: var(--emerald); } .v5-toast.contested i { background: var(--amber); } .v5-toast.blockaded i { background: var(--crimson); }
+@keyframes v5-toast { 0% { opacity: 0; transform: translateY(8px); } 10%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-4px); } }
+
+/* 9.4 gate ripple: a ring spreads from a gate when its state changes */
+.v5-ripple { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--emerald);
+  animation: v5-ripple 1.6s var(--ease-out) forwards; pointer-events: none; }
+.v5-ripple.contested { border-color: var(--amber); } .v5-ripple.blockaded { border-color: var(--crimson); }
+@keyframes v5-ripple { from { transform: scale(1); opacity: 1; } to { transform: scale(14); opacity: 0; } }
+@media (max-width: 1023px) { .v5-kbd-hint { display: none; } }
+
+/* 9.5 shortcut sheet */
+.v5-help { position: fixed; right: 16px; bottom: calc(var(--banner-h) + 64px); z-index: 2400; width: 270px; padding: 12px 14px; border-radius: 14px;
+  background: var(--glass-strong); border: 1px solid var(--glass-line-hi); box-shadow: var(--shadow-float); font-size: 12px; color: var(--text-secondary); }
+.v5-help[hidden] { display: none; }
+.v5-help h4 { font-family: var(--font-serif); font-weight: 500; font-size: 16px; color: var(--text-primary); margin-bottom: 6px; }
+.v5-help div { display: flex; justify-content: space-between; padding: 3px 0; }
+
+/* ---- 10. REDUCED MOTION ---------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .v5-intro { display: none !important; }
+}

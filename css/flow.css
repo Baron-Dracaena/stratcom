@@ -1,0 +1,217 @@
+/* ============================================================================
+   STRATCOM v5.1 // FLOW (7 Dec 2026)
+   Loaded last. Goes with js/flow.js: scroll cues, the phone info card, collapsible
+   blades, monitor mode, and the scroll / touch fixes the audit found.
+   ============================================================================ */
+
+/* ---- 1. SCROLLING THAT FLOWS ---------------------------------------------- */
+/* every panel scroller: momentum on touch, never drags the page or the map behind it */
+.blade-body, .sheet-content, .legend-body, .search-results, .v5-pal-list, .flow-card-body {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+/* the phone panel: wide tables inside it can still be swiped sideways */
+@media (max-width: 1023px) {
+  .sheet-content { touch-action: pan-x pan-y; }
+}
+/* strips that scroll sideways: wheel and drag work (js/flow.js); show a grab hand when there is more */
+.theater-strip.flow-more-right, .theater-strip.flow-more-left,
+.header-controls.flow-more-right, .header-controls.flow-more-left { cursor: grab; }
+.flow-dragging, .flow-dragging * { cursor: grabbing !important; user-select: none; }
+.flow-dragging .theater-pill, .flow-dragging .layer-chip { pointer-events: none; }
+
+/* desktop speed bar: never wider than the screen (it was 1059 px on a 1024 px laptop) */
+@media (min-width: 1024px) {
+  .kinematic-bar { max-width: calc(100vw - 24px); overflow-x: auto; scrollbar-width: none; }
+  .kinematic-bar::-webkit-scrollbar { display: none; }
+  .kin-group { flex-shrink: 0; }
+}
+
+/* ---- 2. SCROLL CUES: the edge with more content fades out ------------------ */
+.flow-cue { --fu: 0px; --fd: 0px; --fl: 0px; --fr: 0px; }
+.flow-cue.flow-more-up { --fu: 16px; }
+.flow-cue.flow-more-down { --fd: 34px; }
+.flow-cue.flow-more-left { --fl: 28px; }
+.flow-cue.flow-more-right { --fr: 40px; }
+.flow-cue.flow-more-up, .flow-cue.flow-more-down {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fu), #000 calc(100% - var(--fd)), transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fu), #000 calc(100% - var(--fd)), transparent 100%);
+}
+.flow-cue.flow-more-left, .flow-cue.flow-more-right {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
+          mask-image: linear-gradient(to right, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
+}
+/* phone menus open as wrapped grids: no fade there */
+body.menu-theatre .theater-strip, body.menu-layers .header-controls { -webkit-mask-image: none !important; mask-image: none !important; }
+
+/* ---- 3. POPUPS: scroll inside themselves, with the thumb as well ----------- */
+.leaflet-popup-content {
+  overscroll-behavior: contain;
+  touch-action: pan-y;               /* the map container is touch-action:none; this scroller isn't */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(217, 176, 100, 0.35) transparent;
+}
+.leaflet-popup-scrolled { border: 0 !important; padding-right: 6px; }
+.leaflet-popup-close-button {
+  width: 28px !important; height: 28px !important; font-size: 18px !important; line-height: 26px !important;
+  top: 2px !important; right: 2px !important; border-radius: 50%;
+  transition: background .15s, color .15s;
+}
+.leaflet-popup-close-button:hover { background: rgba(236, 230, 216, 0.1); color: var(--text-primary) !important; }
+.leaflet-popup { animation: flow-pop .22s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)); }
+@keyframes flow-pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+
+/* phones: popups never show on the map; their content opens in the bottom card */
+body.flow-phone-cards .leaflet-popup { visibility: hidden !important; }
+
+/* ---- 4. PHONE INFO CARD ---------------------------------------------------- */
+.flow-card {
+  position: fixed; left: 8px; right: 8px;
+  bottom: calc(58px + 8px + env(safe-area-inset-bottom, 0px));
+  z-index: 520;
+  max-height: min(56dvh, 520px);
+  display: flex; flex-direction: column;
+  background: rgba(10, 15, 32, 0.98);
+  border: 1px solid rgba(236, 230, 216, 0.16);
+  border-radius: 18px;
+  box-shadow: 0 -12px 40px rgba(2, 5, 14, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transform: translateY(calc(100% + 90px));
+  transition: transform .32s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+.flow-card.on { transform: translateY(0); }
+.flow-card-grab {
+  position: relative; flex-shrink: 0; height: 34px; touch-action: none;
+  display: flex; align-items: center; justify-content: center;
+}
+.flow-card-grab i { width: 42px; height: 5px; border-radius: 3px; background: rgba(169, 176, 194, 0.45); }
+.flow-card-x {
+  position: absolute; right: 6px; top: 3px; width: 36px; height: 30px; border-radius: 10px;
+  background: transparent; border: 0; color: var(--text-secondary); font-size: 16px;
+}
+.flow-card-x:active { background: rgba(236, 230, 216, 0.08); }
+.flow-card-body {
+  overflow-y: auto; padding: 0 16px 16px; touch-action: pan-y;
+  font-size: 13px; line-height: 1.5; color: var(--text-primary);
+  zoom: 1.12;                         /* popups were written at 9.5-12 px; a phone needs a touch more */
+}
+.flow-card-body b { color: #fff; }
+.flow-card-body a { color: #F3E6C8; }
+.flow-card-body .btn-reset { min-height: 36px; padding: 6px 12px; font-size: 11px; }
+body.sheet-open .flow-card { bottom: calc(58px + 8px + env(safe-area-inset-bottom, 0px)); }
+
+/* ---- 5. PHONE: bigger targets, calmer panel --------------------------------- */
+@media (max-width: 1023px) {
+  .snap-btn { min-height: 32px; min-width: 40px; padding: 4px 10px; font-size: 10.5px; }
+  .sheet-grabber { padding-top: 10px; padding-bottom: 10px; }
+  .sheet-content .gate-btn, .sheet-content .preset-chip, .sheet-content .btn-reset { min-height: 34px; }
+  .sheet-content .blade-tab { min-height: 40px; }
+  .mobile-sheet { border-radius: 18px 18px 0 0 !important; overflow: hidden; }
+  .dock-btn { min-height: 48px; }
+  .v5-kbd-hint.flow-search-btn { font-size: 11px; padding: 3px 9px; border-radius: 999px; color: var(--text-primary); }
+}
+
+/* ---- 6. COLLAPSIBLE BLADES (desktop) -------------------------------------- */
+@media (min-width: 1024px) {
+  .hud-blade { transition: transform .34s cubic-bezier(0.16, 1, 0.3, 1), opacity .25s ease; }
+  .blade-left.flow-collapsed { transform: translateX(calc(-100% - 14px)); }
+  .blade-right.flow-collapsed { transform: translateX(calc(100% + 14px)); }
+  .hud-blade.flow-collapsed > :not(.flow-blade-handle) { visibility: hidden; transition: visibility 0s .34s; }
+  .flow-blade-handle {
+    position: absolute; top: 50%; z-index: 5;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    min-height: 56px; width: 22px; padding: 10px 0; transform: translateY(-50%);
+    background: var(--glass, rgba(10, 16, 34, 0.8)); border: 1px solid var(--glass-line, rgba(236, 230, 216, 0.12));
+    color: var(--text-secondary); cursor: pointer;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    transition: color .15s, background .15s, width .2s;
+  }
+  .flow-blade-handle.left { right: -23px; border-left: 0; border-radius: 0 10px 10px 0; }
+  .flow-blade-handle.right { left: -23px; border-right: 0; border-radius: 10px 0 0 10px; }
+  .flow-blade-handle:hover { color: var(--text-primary); background: rgba(20, 28, 54, 0.92); }
+  .flow-blade-handle .chev { font-size: 15px; line-height: 1; }
+  .flow-blade-handle .lbl {
+    writing-mode: vertical-rl; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em;
+    color: var(--bronze, #D9B064); white-space: nowrap;
+  }
+  .flow-blade-handle.left .lbl { transform: rotate(180deg); }
+  .flow-collapsed .flow-blade-handle { width: 26px; box-shadow: 0 8px 24px rgba(2, 5, 14, 0.5); }
+  .flow-collapsed .flow-blade-handle.left { right: -27px; }
+  .flow-collapsed .flow-blade-handle.right { left: -27px; }
+  body.hud-hidden .flow-blade-handle { opacity: 0; pointer-events: none; }
+}
+
+/* tab switches fade in instead of popping */
+.blade-body.active { animation: flow-in .24s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes flow-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* ---- 7. MONITOR MODE (a, or ?monitor in the URL) -------------------------- */
+.flow-monitor-btn { border-color: rgba(217, 176, 100, 0.4) !important; color: #F3E6C8 !important; }
+.flow-monitor-hud { display: none; }
+body.flow-monitor .flow-monitor-hud {
+  display: block; position: fixed; left: 40px; bottom: 44px; z-index: 900; pointer-events: none;
+  color: var(--text-primary); text-shadow: 0 2px 24px rgba(0, 0, 0, 0.8);
+  animation: flow-in 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.fm-time { font-family: var(--font-serif, 'EB Garamond', serif); font-size: clamp(56px, 9vw, 120px); line-height: 0.95; font-weight: 400; letter-spacing: -0.01em; }
+.fm-date { font-size: clamp(13px, 1.4vw, 18px); color: var(--text-secondary); margin-top: 6px; letter-spacing: 0.02em; }
+.fm-theatre { margin-top: 18px; font-family: var(--font-mono); font-size: clamp(12px, 1.2vw, 15px); letter-spacing: 0.18em; text-transform: uppercase; color: var(--bronze, #D9B064); }
+.fm-gates { display: flex; gap: 16px; margin-top: 10px; font-size: clamp(12px, 1.2vw, 15px); }
+.fm-gates span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }
+.fm-gates .o::before { background: var(--emerald); } .fm-gates .c::before { background: var(--amber); } .fm-gates .b::before { background: var(--crimson); box-shadow: 0 0 10px var(--crimson); }
+.fm-hint { margin-top: 22px; font-size: 11px; color: var(--text-muted); opacity: 0; animation: flow-hint 6s ease 1s forwards; }
+@keyframes flow-hint { 0% { opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+body.flow-monitor .top-command-bar,
+body.flow-monitor .kinematic-bar,
+body.flow-monitor .marking-banner,
+body.flow-monitor .mobile-dock,
+body.flow-monitor .mobile-sheet,
+body.flow-monitor .phone-sim-btn,
+body.flow-monitor .leaflet-control-container,
+body.flow-monitor .globe-readout,
+body.flow-monitor .flow-card,
+body.flow-monitor .v5-toasts { opacity: 0 !important; pointer-events: none !important; transition: opacity .8s ease; }
+body.flow-monitor { cursor: none; }
+body.flow-monitor #map::before {      /* deeper vignette so the clock reads over any theatre */
+  background:
+    radial-gradient(ellipse 120% 90% at 50% 45%, transparent 45%, rgba(3, 6, 16, 0.7) 100%),
+    linear-gradient(0deg, rgba(3, 6, 16, 0.75), transparent 40%);
+}
+@media (max-width: 1023px) {
+  body.flow-monitor .flow-monitor-hud { left: 20px; bottom: 30px; }
+}
+
+/* ---- 8. REDUCED MOTION ---------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .flow-card, .hud-blade { transition: none !important; }
+  .blade-body.active, .leaflet-popup, body.flow-monitor .flow-monitor-hud { animation: none !important; }
+}
+
+/* ----------------------------------------------------------------------------
+   CLEAR VIEW (v5.5): the STRATCOM title is a button that hides every bar and
+   panel, leaving the title floating on a transparent background over the map.
+   Map attribution stays (OpenStreetMap licence). Click the title or press Esc.
+   ---------------------------------------------------------------------------- */
+.brand-title[role="button"] { cursor: pointer; user-select: none; -webkit-user-select: none; transition: opacity .2s ease, filter .2s ease; }
+.brand-title[role="button"]:hover { opacity: 0.85; }
+.brand-title[role="button"]:focus-visible { outline: 1px solid var(--border-bright); outline-offset: 4px; }
+body.clean-view .top-command-bar {
+  background: transparent !important; border-color: transparent !important; box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; pointer-events: none;
+}
+body.clean-view .top-command-bar::before, body.clean-view .top-command-bar::after { display: none !important; }
+body.clean-view .top-command-bar > :not(.brand-cluster),
+body.clean-view .brand-sub, body.clean-view .status-beacon, body.clean-view .brand-ver, body.clean-view .v5-sitrow { display: none !important; }
+body.clean-view .brand-cluster { pointer-events: auto; border-right-color: transparent !important; }
+body.clean-view .brand-title { filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 10px rgba(0, 0, 0, 0.6)); }
+body.clean-view .hud-blade,
+body.clean-view .flow-blade-handle,
+body.clean-view .kinematic-bar,
+body.clean-view .marking-banner,
+body.clean-view .mobile-dock,
+body.clean-view .mobile-sheet,
+body.clean-view .phone-sim-btn,
+body.clean-view .leaflet-control-zoom,
+body.clean-view .globe-readout,
+body.clean-view .flow-card,
+body.clean-view .v5-toasts { opacity: 0 !important; pointer-events: none !important; transition: opacity .35s ease; }

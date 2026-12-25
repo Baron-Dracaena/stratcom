@@ -1,0 +1,33 @@
+# ===== Secrets: never commit =====
+*.key
+.env
+.env.*
+
+# ===== Private add-ons (their own private repository) =====
+private/
+
+# ===== Local data (launch.py rebuilds the DB on first run) =====
+*.db
+*.sqlite
+*.sqlite3
+watchlist.txt
+data/*.local.json
+tools/.market_cache/
+
+# ===== Working notes, backups and snapshots: stay on this machine =====
+CHANGES_*.md
+docs/superpowers/
+_backup_*/
+_archive/
+*.bak
+*.pre-sri.bak
+
+# ===== Python / Node / editor =====
+.venv/
+venv/
+__pycache__/
+*.pyc
+node_modules/
+.pytest_cache/
+.vscode/
+.claude/

@@ -1,0 +1,20 @@
+{
+  "name": "STRATCOM Geo-OSINT",
+  "short_name": "STRATCOM",
+  "description": "Maritime chokepoint war-game and open-source intelligence console (prototype).",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone"],
+  "orientation": "any",
+  "background_color": "#101b23",
+  "theme_color": "#101b23",
+  "icons": [
+    { "src": "/data/stratcom-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/data/stratcom-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/data/stratcom-atlas.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Monitor mode", "url": "/?monitor", "description": "Tour the theatres as a wall display" }
+  ]
+}

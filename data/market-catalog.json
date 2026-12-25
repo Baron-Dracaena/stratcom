@@ -1,0 +1,968 @@
+{
+  "about": "StratCom market impact layer: sectors, series and historical analog events. Read by tools/build_analogs.py, which writes data/market-analogs.json. Hand-edited; see docs/superpowers/specs/2026-12-05-market-impact-layer-design.md.",
+  "sectors": [
+    {
+      "id": "crude",
+      "label": "Crude oil"
+    },
+    {
+      "id": "gas",
+      "label": "Natural gas"
+    },
+    {
+      "id": "tankers",
+      "label": "Tanker equities"
+    },
+    {
+      "id": "containers",
+      "label": "Container shipping equities"
+    },
+    {
+      "id": "insurers",
+      "label": "Insurers (war-risk proxy)"
+    },
+    {
+      "id": "refiners",
+      "label": "Refiners"
+    },
+    {
+      "id": "energy_equities",
+      "label": "Energy equities"
+    },
+    {
+      "id": "market",
+      "label": "US equity market"
+    },
+    {
+      "id": "dollar",
+      "label": "US dollar"
+    },
+    {
+      "id": "rates",
+      "label": "Treasury rates"
+    },
+    {
+      "id": "credit",
+      "label": "Credit spreads"
+    },
+    {
+      "id": "grain",
+      "label": "Grain (ETF proxy)"
+    },
+    {
+      "id": "fertilizer",
+      "label": "Fertilizer"
+    },
+    {
+      "id": "ag_equipment",
+      "label": "Ag equipment and seed"
+    },
+    {
+      "id": "grain_traders",
+      "label": "Grain traders"
+    },
+    {
+      "id": "dry_bulk",
+      "label": "Dry-bulk shipping"
+    },
+    {
+      "id": "lng",
+      "label": "LNG"
+    },
+    {
+      "id": "water",
+      "label": "Water and desalination"
+    },
+    {
+      "id": "semis",
+      "label": "Semiconductors"
+    },
+    {
+      "id": "asia_equities",
+      "label": "Asian equities"
+    },
+    {
+      "id": "asia_fx",
+      "label": "Asian currencies"
+    },
+    {
+      "id": "europe",
+      "label": "Europe"
+    },
+    {
+      "id": "metals",
+      "label": "Gold and uranium"
+    },
+    {
+      "id": "volatility",
+      "label": "Volatility"
+    },
+    {
+      "id": "bond_funds",
+      "label": "Bond funds"
+    },
+    {
+      "id": "freight",
+      "label": "Freight rates (futures ETFs)"
+    }
+  ],
+  "series": [
+    {
+      "id": "brent",
+      "label": "Brent crude",
+      "sector": "crude",
+      "unit": "pct",
+      "source": "fred",
+      "symbols": [
+        "DCOILBRENTEU"
+      ]
+    },
+    {
+      "id": "wti",
+      "label": "WTI crude",
+      "sector": "crude",
+      "unit": "pct",
+      "source": "fred",
+      "symbols": [
+        "DCOILWTICO"
+      ]
+    },
+    {
+      "id": "henry_hub",
+      "label": "Henry Hub gas",
+      "sector": "gas",
+      "unit": "pct",
+      "source": "fred",
+      "symbols": [
+        "DHHNGSP"
+      ],
+      "note": "US price; no free daily TTF or JKM series."
+    },
+    {
+      "id": "tankers",
+      "label": "Tanker basket",
+      "sector": "tankers",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "containers",
+      "label": "Container basket",
+      "sector": "containers",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "insurers",
+      "label": "Insurer basket",
+      "sector": "insurers",
+      "unit": "pct",
+      "proxy": true,
+      "withheld": true
+    },
+    {
+      "id": "refiners",
+      "label": "Refiner basket",
+      "sector": "refiners",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "xle",
+      "label": "XLE energy ETF",
+      "sector": "energy_equities",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "market",
+      "label": "SPY (benchmark)",
+      "sector": "market",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "dollar",
+      "label": "Broad dollar index",
+      "sector": "dollar",
+      "unit": "pct",
+      "source": "fred",
+      "symbols": [
+        "DTWEXBGS"
+      ]
+    },
+    {
+      "id": "ust2",
+      "label": "2Y Treasury yield",
+      "sector": "rates",
+      "unit": "bp",
+      "source": "fred",
+      "symbols": [
+        "DGS2"
+      ]
+    },
+    {
+      "id": "ust10",
+      "label": "10Y Treasury yield",
+      "sector": "rates",
+      "unit": "bp",
+      "source": "fred",
+      "symbols": [
+        "DGS10"
+      ]
+    },
+    {
+      "id": "breakeven10",
+      "label": "10Y breakeven inflation",
+      "sector": "rates",
+      "unit": "bp",
+      "source": "fred",
+      "symbols": [
+        "T10YIE"
+      ]
+    },
+    {
+      "id": "grain",
+      "label": "Grain ETF basket",
+      "sector": "grain",
+      "unit": "pct",
+      "proxy": true,
+      "withheld": true
+    },
+    {
+      "id": "fertilizer",
+      "label": "Fertilizer basket",
+      "sector": "fertilizer",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "ag_equipment",
+      "label": "Ag equipment and seed basket",
+      "sector": "ag_equipment",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "grain_traders",
+      "label": "Grain trader basket",
+      "sector": "grain_traders",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "dry_bulk",
+      "label": "Dry-bulk basket",
+      "sector": "dry_bulk",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "lng",
+      "label": "Cheniere (US LNG)",
+      "sector": "lng",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "water",
+      "label": "Water and desalination basket",
+      "sector": "water",
+      "unit": "pct",
+      "proxy": true,
+      "withheld": true
+    },
+    {
+      "id": "smh",
+      "label": "Semiconductor ETF (SMH)",
+      "sector": "semis",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "tsm",
+      "label": "TSMC (TSM)",
+      "sector": "semis",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "ewt",
+      "label": "Taiwan equities (EWT)",
+      "sector": "asia_equities",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "ewy",
+      "label": "Korea equities (EWY)",
+      "sector": "asia_equities",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "ewj",
+      "label": "Japan equities (EWJ)",
+      "sector": "asia_equities",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "usd_twd",
+      "label": "USD/TWD (up = TWD weaker)",
+      "sector": "asia_fx",
+      "unit": "pct",
+      "source": "fred",
+      "symbols": [
+        "DEXTAUS"
+      ]
+    },
+    {
+      "id": "usd_krw",
+      "label": "USD/KRW (up = KRW weaker)",
+      "sector": "asia_fx",
+      "unit": "pct",
+      "source": "fred",
+      "symbols": [
+        "DEXKOUS"
+      ]
+    },
+    {
+      "id": "usd_jpy",
+      "label": "USD/JPY (up = JPY weaker)",
+      "sector": "asia_fx",
+      "unit": "pct",
+      "source": "fred",
+      "symbols": [
+        "DEXJPUS"
+      ]
+    },
+    {
+      "id": "usd_cny",
+      "label": "USD/CNY (up = CNY weaker)",
+      "sector": "asia_fx",
+      "unit": "pct",
+      "source": "fred",
+      "symbols": [
+        "DEXCHUS"
+      ]
+    },
+    {
+      "id": "vgk",
+      "label": "Europe equities (VGK)",
+      "sector": "europe",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "eur_usd",
+      "label": "EUR/USD (up = euro stronger)",
+      "sector": "europe",
+      "unit": "pct",
+      "source": "fred",
+      "symbols": [
+        "DEXUSEU"
+      ]
+    },
+    {
+      "id": "gld",
+      "label": "Gold (GLD)",
+      "sector": "metals",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "gdx",
+      "label": "Gold miners (GDX)",
+      "sector": "metals",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "ura",
+      "label": "Uranium (URA)",
+      "sector": "metals",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "vix",
+      "label": "VIX (points)",
+      "sector": "volatility",
+      "unit": "pt",
+      "withheld": true
+    },
+    {
+      "id": "tlt",
+      "label": "Long Treasuries (TLT)",
+      "sector": "bond_funds",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "ief",
+      "label": "7-10Y Treasuries (IEF)",
+      "sector": "bond_funds",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "hyg",
+      "label": "High-yield bonds (HYG)",
+      "sector": "bond_funds",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "emb",
+      "label": "EM sovereign bonds (EMB)",
+      "sector": "bond_funds",
+      "unit": "pct",
+      "withheld": true
+    },
+    {
+      "id": "bdry",
+      "label": "Dry-bulk freight futures (BDRY)",
+      "sector": "freight",
+      "unit": "pct",
+      "proxy": true,
+      "withheld": true
+    },
+    {
+      "id": "bwet",
+      "label": "Tanker freight futures (BWET)",
+      "sector": "freight",
+      "unit": "pct",
+      "proxy": true,
+      "withheld": true
+    },
+    {
+      "id": "lqd",
+      "label": "Investment-grade bonds (LQD)",
+      "sector": "bond_funds",
+      "unit": "pct",
+      "withheld": true
+    }
+  ],
+  "events": [
+    {
+      "id": "suez_ever_given_2021",
+      "label": "Ever Given blocks Suez, Mar 2021",
+      "gate": "bab_el_mandeb",
+      "state": "blockaded",
+      "cause": "accident",
+      "durationExpectation": "days",
+      "t0": "2021-03-23",
+      "end": "2021-03-29",
+      "summary": "A grounded container ship closed the Suez Canal for six days. Markets expected a short closure.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/2021_Suez_Canal_obstruction"
+      ],
+      "confounds": "Brent fell about 6% on 23 Mar itself on European lockdown news, and tanker and container shares fell with it, so the +1 day moves are not the Suez effect.",
+      "status": "approved",
+      "scope": "gate",
+      "kind": "accident",
+      "t0_basis": "The ship grounded on the morning of 23 Mar Egypt time, before the US open."
+    },
+    {
+      "id": "red_sea_diversion_2023",
+      "label": "Red Sea diversions, Dec 2023",
+      "gate": "bab_el_mandeb",
+      "state": "contested",
+      "cause": "hostile, sustained",
+      "durationExpectation": "months",
+      "t0": "2023-12-18",
+      "end": null,
+      "summary": "Attacks on shipping led the major container lines to pause Red Sea transits from 15-16 Dec 2023 and divert around the Cape. No end date was in sight.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Red_Sea_crisis"
+      ],
+      "confounds": "The Fed signalled rate cuts on 13 Dec 2023, days before t0; Treasury and dollar moves mostly reflect that.",
+      "status": "approved",
+      "scope": "gate",
+      "kind": "attack",
+      "t0_basis": "First trading day after the major carriers paused transits on 15-16 Dec."
+    },
+    {
+      "id": "gulf_of_oman_2019",
+      "label": "Gulf of Oman tanker attacks, Jun 2019",
+      "gate": "hormuz",
+      "state": "contested",
+      "cause": "hostile, state-linked",
+      "durationExpectation": "unknown",
+      "t0": "2019-06-13",
+      "end": null,
+      "summary": "Two tankers were attacked near Hormuz, a month after four ships were sabotaged off Fujairah (12 May). Transit continued under raised risk.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/June_2019_Gulf_of_Oman_incident"
+      ],
+      "confounds": "The Fed turned toward rate cuts in June 2019 (FOMC 19 Jun), which drives most of the Treasury moves. Dry-bulk shares also climbed that month in a freight-rate rally that had nothing to do with Hormuz.",
+      "status": "approved",
+      "scope": "gate",
+      "kind": "attack",
+      "t0_basis": "The tankers were attacked the morning of 13 Jun Gulf time, before the US open."
+    },
+    {
+      "id": "red_sea_us_uk_strikes_2024",
+      "label": "US-UK strikes on the Houthis, Jan 2024",
+      "status": "approved",
+      "scope": "gate",
+      "kind": "attack",
+      "gate": "bab_el_mandeb",
+      "state": "contested",
+      "cause": "attack",
+      "durationExpectation": "months",
+      "t0": "2024-01-12",
+      "t0_basis": "Strikes began the night of 11-12 Jan, after the US close.",
+      "end": null,
+      "summary": "The US and UK began strikes on Houthi targets in Yemen in response to attacks on Red Sea shipping.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/US%E2%80%93UK_airstrikes_on_Yemen"
+      ],
+      "confounds": "Henry Hub spot printed $13.20 for one day on 12 Jan in a US cold snap (back to $3.25 next session); TSMC jumped on its 18 Jan earnings. Neither is about the Red Sea."
+    },
+    {
+      "id": "hormuz_blockade_2026",
+      "label": "Iran blocks Hormuz, Feb 2026",
+      "status": "approved",
+      "scope": "gate",
+      "kind": "attack",
+      "gate": "hormuz",
+      "state": "blockaded",
+      "cause": "attack",
+      "durationExpectation": "months",
+      "t0": "2026-02-28",
+      "t0_basis": "The US-Israel air war on Iran began Sat 28 Feb; the IRGC then barred passage.",
+      "end": null,
+      "summary": "Iran largely blocked the strait, attacked and boarded merchant ships and laid mines. Brent passed $100 on 8 Mar and peaked near $126.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/2026_Strait_of_Hormuz_crisis"
+      ],
+      "confounds": "The war itself started the same day, and the Houthis said they would resume Red Sea attacks, so this also stands for a Red Sea disruption."
+    },
+    {
+      "id": "hormuz_parliament_vote_2025",
+      "label": "Iran's parliament backs closing Hormuz, Jun 2025",
+      "status": "approved",
+      "scope": "gate",
+      "kind": "rhetoric",
+      "gate": "hormuz",
+      "cause": "rhetoric",
+      "durationExpectation": "unknown",
+      "t0": "2025-06-22",
+      "t0_basis": "The vote came Sun 22 Jun.",
+      "end": null,
+      "summary": "Iran's parliament approved a motion calling for the strait to be closed. Traffic was not closed.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/2025_United_States_strikes_on_Iranian_nuclear_sites"
+      ],
+      "confounds": "US strikes on Iran's nuclear sites the same weekend; Iran's strike on Al Udeid on 23 Jun; ceasefire on 24 Jun."
+    },
+    {
+      "id": "hormuz_ceasefire_2026",
+      "label": "US-Iran ceasefire to reopen Hormuz, Apr 2026",
+      "status": "approved",
+      "scope": "gate",
+      "kind": "de-escalation",
+      "gate": "hormuz",
+      "cause": "de-escalation",
+      "durationExpectation": "unknown",
+      "t0": "2026-04-08",
+      "t0_basis": "Agreed 8 Apr; time of day unknown, so t0 is the reported date.",
+      "end": null,
+      "summary": "A temporary US-Iran ceasefire was agreed and was to involve reopening the strait. Iran reimposed restrictions within weeks.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/2026_Strait_of_Hormuz_crisis"
+      ],
+      "confounds": "The US blockade of Iranian ports began on 13 Apr, inside the +5 window."
+    },
+    {
+      "id": "black_sea_invasion_2022",
+      "label": "Russia invades Ukraine, Feb 2022",
+      "status": "approved",
+      "scope": "gate",
+      "kind": "attack",
+      "gate": "black_sea_war",
+      "state": "contested",
+      "cause": "attack",
+      "durationExpectation": "months",
+      "t0": "2022-02-24",
+      "t0_basis": "The invasion began before dawn Kyiv time, before the US open.",
+      "end": null,
+      "summary": "Russia's full-scale invasion halted Ukraine's seaborne grain exports and made the Black Sea a war-risk zone.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Russian_invasion_of_Ukraine"
+      ],
+      "confounds": "Markets were also pricing Fed rate hikes; the move was market-wide."
+    },
+    {
+      "id": "odesa_grain_deal_end_2023",
+      "label": "Black Sea grain deal ends, Jul 2023",
+      "status": "approved",
+      "scope": "gate",
+      "kind": "policy",
+      "gate": "odesa_corridor",
+      "state": "blockaded",
+      "cause": "policy",
+      "durationExpectation": "months",
+      "t0": "2023-07-17",
+      "t0_basis": "The Black Sea Grain Initiative expired 17 Jul.",
+      "end": null,
+      "summary": "Russia let the grain deal lapse, closing the safe corridor for Ukrainian grain ships out of Odesa.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Black_Sea_Grain_Initiative"
+      ]
+    },
+    {
+      "id": "taiwan_pelosi_drills_2022",
+      "label": "PLA drills around Taiwan, Aug 2022",
+      "status": "approved",
+      "scope": "gate",
+      "kind": "threat",
+      "gate": "taiwan_strait",
+      "state": "contested",
+      "cause": "threat",
+      "durationExpectation": "days",
+      "t0": "2022-08-04",
+      "t0_basis": "Live-fire drills began 4 Aug at noon Beijing time (00:00 New York).",
+      "end": null,
+      "summary": "China held live-fire drills encircling Taiwan after the US House Speaker's visit.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/2022_Chinese_military_exercises_around_Taiwan"
+      ],
+      "confounds": "Pelosi landed on 2 Aug, so some reaction came before t0."
+    },
+    {
+      "id": "niger_coup_2023",
+      "label": "Coup in Niger, Jul 2023",
+      "status": "approved",
+      "scope": "gate",
+      "kind": "political",
+      "gate": "benin_niger",
+      "state": "contested",
+      "cause": "political",
+      "durationExpectation": "unknown",
+      "t0": "2023-07-26",
+      "t0_basis": "The coup began 26 Jul, daytime in Niamey.",
+      "end": null,
+      "summary": "The presidential guard detained President Bazoum; neighbours closed borders and imposed sanctions.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/2023_Nigerien_coup_d%27%C3%A9tat"
+      ],
+      "confounds": "The Black Sea grain deal ended nine days earlier; the grain moves are mostly that spike unwinding."
+    },
+    {
+      "id": "sudan_war_2023",
+      "label": "War breaks out in Sudan, Apr 2023",
+      "status": "approved",
+      "scope": "gate",
+      "kind": "attack",
+      "gate": "sudan_war",
+      "state": "contested",
+      "cause": "attack",
+      "durationExpectation": "months",
+      "t0": "2023-04-15",
+      "t0_basis": "Fighting began Sat 15 Apr.",
+      "end": null,
+      "summary": "The RSF attacked army bases across Sudan, starting a civil war that put the oil export route to Port Sudan at risk.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Sudanese_civil_war_(2023%E2%80%93present)"
+      ]
+    },
+    {
+      "id": "abqaiq_2019",
+      "label": "Drones hit Abqaiq, Sep 2019",
+      "status": "approved",
+      "scope": "region",
+      "kind": "infrastructure",
+      "region": "gulf",
+      "cause": "infrastructure",
+      "durationExpectation": "days",
+      "t0": "2019-09-14",
+      "t0_basis": "The attack came Sat 14 Sep.",
+      "end": null,
+      "summary": "Drones struck Saudi Aramco's Abqaiq and Khurais oil processing plants, briefly halving Saudi output.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Abqaiq%E2%80%93Khurais_attack"
+      ]
+    },
+    {
+      "id": "soleimani_2020",
+      "label": "US kills Soleimani, Jan 2020",
+      "status": "approved",
+      "scope": "region",
+      "kind": "attack",
+      "region": "gulf",
+      "cause": "attack",
+      "durationExpectation": "unknown",
+      "t0": "2020-01-03",
+      "t0_basis": "The strike was about 01:00 Baghdad time, after the US close on 2 Jan.",
+      "end": null,
+      "summary": "A US drone strike in Baghdad killed Iranian general Qasem Soleimani; Iran retaliated against US bases on 8 Jan.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Assassination_of_Qasem_Soleimani"
+      ],
+      "confounds": "Iran's missile strikes on US bases came on 8 Jan, inside the +5 window. The Covid outbreak in China (Wuhan lockdown 23 Jan) falls inside the +20 window."
+    },
+    {
+      "id": "twelve_day_war_2025",
+      "label": "Israel-Iran war begins, Jun 2025",
+      "status": "approved",
+      "scope": "region",
+      "kind": "attack",
+      "region": "gulf",
+      "cause": "attack",
+      "durationExpectation": "days",
+      "t0": "2025-06-13",
+      "t0_basis": "Israel's strikes began early 13 Jun Iran time, after the US close.",
+      "end": null,
+      "summary": "Israel struck Iran's nuclear and military sites; the war lasted until 24 Jun.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Twelve-Day_War"
+      ],
+      "confounds": "US strikes on 22 Jun and the ceasefire on 24 Jun fall inside the +20 window."
+    },
+    {
+      "id": "bahrain_desal_2026",
+      "label": "Drone hits Bahrain desalination plant, Mar 2026",
+      "status": "approved",
+      "scope": "region",
+      "kind": "infrastructure",
+      "region": "gulf",
+      "cause": "infrastructure",
+      "durationExpectation": "unknown",
+      "t0": "2026-03-08",
+      "t0_basis": "The attack came Sun 8 Mar.",
+      "end": null,
+      "summary": "An Iranian drone damaged a desalination plant in Bahrain during the 2026 Iran war.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Bahrain_in_the_2026_Iran_war"
+      ],
+      "confounds": "Inside the Hormuz blockade; Brent passed $100 the same day."
+    },
+    {
+      "id": "kuwait_desal_2026",
+      "label": "Strike on Kuwait power and desalination plant, Mar 2026",
+      "status": "approved",
+      "scope": "region",
+      "kind": "infrastructure",
+      "region": "gulf",
+      "cause": "infrastructure",
+      "durationExpectation": "unknown",
+      "t0": "2026-03-29",
+      "t0_basis": "The attack came Sun 29 Mar.",
+      "end": null,
+      "summary": "An Iranian strike damaged a Kuwaiti power and desalination plant and killed a worker.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Kuwait_in_the_2026_Iran_war"
+      ],
+      "confounds": "Inside the Hormuz blockade; the IRGC declared the strait closed again on 27 Mar, and on 30 Mar Trump threatened Iran's energy infrastructure. The 8 Apr US-Iran ceasefire falls inside the +20 window, so the 20-day rally is mostly the ceasefire."
+    },
+    {
+      "id": "jask_kuwait_desal_2026",
+      "label": "Desalination plants hit at Jask and in Kuwait, Jul 2026",
+      "status": "approved",
+      "scope": "region",
+      "kind": "infrastructure",
+      "region": "gulf",
+      "cause": "infrastructure",
+      "durationExpectation": "unknown",
+      "t0": "2026-07-18",
+      "t0_basis": "Both strikes came Sat 18 Jul.",
+      "end": null,
+      "summary": "A US airstrike hit a desalination plant at Jask, Iran; Iran's military struck a desalination plant in Kuwait the same day.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Kuwait_in_the_2026_Iran_war"
+      ],
+      "confounds": "Inside the ongoing Hormuz restrictions; tankers were struck in the strait on 7 Jul."
+    },
+    {
+      "id": "nord_stream_2022",
+      "label": "Nord Stream pipelines sabotaged, Sep 2022",
+      "status": "approved",
+      "scope": "region",
+      "kind": "infrastructure",
+      "region": "north_europe",
+      "cause": "infrastructure",
+      "durationExpectation": "unknown",
+      "t0": "2022-09-26",
+      "t0_basis": "Explosions and leaks were found 26 Sep.",
+      "end": null,
+      "summary": "Underwater explosions disabled three of the four Nord Stream gas pipes in the Baltic.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Nord_Stream_pipelines_sabotage"
+      ],
+      "confounds": "European gas (TTF) has no free daily source here; Henry Hub is a US price. The UK gilt crisis peaked the same day (sterling hit a record low on 26 Sep), which drives much of the rates and currency moves."
+    },
+    {
+      "id": "estlink2_2024",
+      "label": "Estlink 2 cable cut, Dec 2024",
+      "status": "approved",
+      "scope": "region",
+      "kind": "infrastructure",
+      "region": "north_europe",
+      "cause": "infrastructure",
+      "durationExpectation": "unknown",
+      "t0": "2024-12-25",
+      "t0_basis": "The outage was 25 Dec, a US market holiday; +1 is 26 Dec.",
+      "end": null,
+      "summary": "The Estonia-Finland power cable failed; Finland detained the tanker Eagle S, which the EU called part of Russia's shadow fleet.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Estlink"
+      ],
+      "confounds": "Thin holiday trading."
+    },
+    {
+      "id": "trade_war_order_2019",
+      "label": "Trump 'orders' US firms out of China, Aug 2019",
+      "status": "approved",
+      "scope": "global",
+      "kind": "rhetoric",
+      "cause": "rhetoric",
+      "durationExpectation": "unknown",
+      "t0": "2019-08-23",
+      "t0_basis": "The tweets came during the session on Fri 23 Aug.",
+      "end": null,
+      "summary": "After China announced retaliatory tariffs, Trump tweeted that he 'hereby ordered' US companies to look for alternatives to China.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/China%E2%80%93United_States_trade_war"
+      ],
+      "confounds": "China's retaliatory tariff announcement and a Fed chair speech came the same morning."
+    },
+    {
+      "id": "liberation_day_2025",
+      "label": "Liberation Day tariffs, Apr 2025",
+      "status": "approved",
+      "scope": "global",
+      "kind": "policy",
+      "cause": "policy",
+      "durationExpectation": "unknown",
+      "t0": "2025-04-03",
+      "t0_basis": "The Rose Garden announcement on 2 Apr came after the US close.",
+      "end": null,
+      "summary": "The US announced broad 'reciprocal' tariffs on most trading partners.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Liberation_Day_tariffs"
+      ],
+      "confounds": "The 90-day pause on 9 Apr falls inside the +5 window."
+    },
+    {
+      "id": "tariff_pause_2025",
+      "label": "90-day tariff pause, Apr 2025",
+      "status": "approved",
+      "scope": "global",
+      "kind": "de-escalation",
+      "cause": "de-escalation",
+      "durationExpectation": "unknown",
+      "t0": "2025-04-09",
+      "t0_basis": "Announced the morning of 9 Apr, during the session.",
+      "end": null,
+      "summary": "The US paused 'reciprocal' tariffs above 10% for 90 days for every country except China.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Liberation_Day_tariffs"
+      ]
+    }
+  ],
+  "regions": {
+    "gulf": "Persian Gulf",
+    "red_sea": "Red Sea and Horn of Africa",
+    "black_sea": "Black Sea and Danube",
+    "north_europe": "Baltic and northern Europe",
+    "east_asia": "East Asia",
+    "americas": "Americas",
+    "west_africa": "West Africa and Sahel"
+  },
+  "rungs": [
+    {
+      "id": "cargo",
+      "label": "Cargo",
+      "question": "What happened to the price of what's carried?",
+      "series": [
+        "brent",
+        "wti",
+        "henry_hub",
+        "grain"
+      ]
+    },
+    {
+      "id": "freight",
+      "label": "Freight rates",
+      "question": "What did it cost to ship?",
+      "series": [
+        "bdry",
+        "bwet"
+      ]
+    },
+    {
+      "id": "carriers",
+      "label": "Carriers",
+      "question": "How did the shipowners do?",
+      "series": [
+        "tankers",
+        "containers",
+        "dry_bulk"
+      ]
+    },
+    {
+      "id": "risk",
+      "label": "Risk and credit",
+      "question": "Who priced the risk?",
+      "series": [
+        "insurers",
+        "hyg",
+        "lqd",
+        "emb"
+      ]
+    },
+    {
+      "id": "producers",
+      "label": "Producers and processors",
+      "question": "Who makes the cargo or turns it into product?",
+      "series": [
+        "xle",
+        "lng",
+        "fertilizer",
+        "refiners",
+        "grain_traders",
+        "ag_equipment",
+        "water",
+        "gdx",
+        "ura"
+      ]
+    },
+    {
+      "id": "end_markets",
+      "label": "End markets",
+      "question": "Who buys it?",
+      "series": [
+        "market",
+        "vgk",
+        "ewt",
+        "ewy",
+        "ewj",
+        "smh",
+        "tsm"
+      ]
+    },
+    {
+      "id": "macro",
+      "label": "Macro backdrop",
+      "question": "Money and fear",
+      "series": [
+        "dollar",
+        "eur_usd",
+        "usd_twd",
+        "usd_krw",
+        "usd_jpy",
+        "usd_cny",
+        "ust2",
+        "ust10",
+        "breakeven10",
+        "tlt",
+        "ief",
+        "gld",
+        "vix"
+      ]
+    }
+  ]
+}

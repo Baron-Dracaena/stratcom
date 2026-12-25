@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="format-detection" content="telephone=no, date=no" />
+  <title>STRATCOM v5.0 // Geo-OSINT Chokepoint War-Game (Unclassified Prototype)</title>
+
+  <!-- Fonts, Leaflet CSS & Keyless MapLibre GL v4 (for 3D Google-Earth Globe View) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous" />
+
+  <!-- Tactical HUD Stylesheet -->
+  <link rel="stylesheet" href="./css/hud.css?v=5.0.0" />
+  <link rel="stylesheet" href="./css/skin-v5.css?v=5.0.0" />
+  <link rel="stylesheet" href="./css/flow.css?v=5.1.0" />
+  <link rel="stylesheet" href="./css/atlas.css?v=1" />
+
+  <!-- Installable as a desktop / phone app (Chrome, Edge: install icon in the address bar) -->
+  <link rel="manifest" href="./data/stratcom.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./data/stratcom-atlas.svg" />
+  <link rel="apple-touch-icon" href="./data/stratcom-touch.png" />
+  <meta name="theme-color" content="#101b23" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+</head>
+<body>
+
+  <!-- 0. MARKING BANNERS: state plainly what this display is and is not -->
+  <div class="marking-banner top" role="note">
+    <span>Open-source data and simulation.</span>
+    <span class="long">Not for navigation or operational use.</span>
+  </div>
+  <div class="marking-banner bottom" role="note">
+    <span>TTech Energy prototype.</span>
+    <span>Not a government system.</span>
+  </div>
+
+  <!-- 1. FULL-BLEED GEOSPATIAL CANVAS (2D Leaflet + 3D WebGL Earth Container) -->
+  <div id="map"></div>
+  <div id="globe3d" hidden></div>
+
+  <!-- 2. TOP COMMAND HEADER & THEATER QUICK-JUMP BAR -->
+  <header class="top-command-bar">
+    <div class="brand-cluster">
+      <img class="atlas-mark" src="./data/stratcom-atlas.svg" width="44" height="44" alt="" />
+      <div>
+        <div class="brand-title" id="brandTitle" role="button" tabindex="0" aria-pressed="false" title="Clear view: hide the bars and panels to see the whole map. Click again (or Esc) to bring them back.">STRATCOM <span class="brand-ver" id="brandVer">Geo-OSINT v5.0</span></div>
+        <div class="brand-sub" id="sysClock">DTG ------Z // ROUTER STARTING</div>
+      </div>
+    </div>
+
+    <!-- Phone only: the rows below open as drop-downs from these -->
+    <div class="phone-menu-btns">
+      <button class="phone-menu-btn" id="btnPhoneTheatre" type="button" aria-expanded="false">Global ▾</button>
+      <button class="phone-menu-btn" id="btnPhoneLayers" type="button" aria-expanded="false">Layers ▾</button>
+    </div>
+
+    <!-- Scrollable Theater Camera Presets -->
+    <nav class="theater-strip" id="theaterBar" aria-label="Theatres">
+      <button class="theater-pill active" data-lat="22" data-lng="25" data-z="3">Global</button>
+      <button class="theater-pill" data-lat="16" data-lng="46" data-z="5">Red Sea / Hormuz</button>
+      <button class="theater-pill" data-lat="57" data-lng="17" data-z="5">Baltic</button>
+      <button class="theater-pill" data-lat="18" data-lng="116" data-z="5">Taiwan / SCS</button>
+      <button class="theater-pill" data-lat="46" data-lng="33" data-z="5">Black Sea</button>
+      <button class="theater-pill" data-lat="3" data-lng="101" data-z="6">Malacca</button>
+      <button class="theater-pill" data-lat="-25" data-lng="20" data-z="4">Cape / Lobito</button>
+      <button class="theater-pill" data-lat="-6" data-lng="33" data-z="5">East Africa</button>
+      <button class="theater-pill" data-lat="-24" data-lng="-64" data-z="4">Andes / Plata</button>
+    </nav>
+
+    <!-- Map Layer Toggles & Desktop Blade Collapse -->
+    <div class="header-controls">
+      <button class="layer-chip active" data-layer="graticule" title="Toggle Latitude / Longitude Graticule">Grid</button>
+      <button class="layer-chip active" data-layer="nations" title="Country labels and dots. Off = clean map: borders, lanes and chokepoints only">Nations</button>
+      <button class="layer-chip active" data-layer="conflicts">Conflicts</button>
+      <button class="layer-chip active" data-layer="corridors">Lanes</button>
+      <button class="layer-chip active" data-layer="vessels" title="Simulated fleet movements along the lanes (not real positions)">Sim fleets</button>
+      <button class="layer-chip active" data-layer="ais" title="Live AIS ship positions from aisstream.io (needs a free key; see the LIVE strip)">Live AIS</button>
+      <button class="layer-chip active" data-layer="gdelt" title="GDELT 2.0 events (protest, coercion, assault, fight, mass violence), geocoded from news, last 24 h, every 15 min">GDELT</button>
+      <button class="layer-chip active" data-layer="chokepoints">Chokepoints</button>
+      <button class="layer-chip" id="btnOpenFeedModal" title="Upload Live OSINT Feed, Domepolitical Stream, or Sovereign Property Node">+ Live feed</button>
+      <button class="layer-chip" id="btnToggleHUD" title="Toggle Fullscreen Map">HUD</button>
+      <button class="layer-chip" id="btnOpenLegend" title="Map symbols, terminology, scoring and data limits (press ?)">Legend</button>
+    </div>
+  </header>
+
+  <!-- 3. DESKTOP LEFT BLADE / MOBILE DRAWER VIEW: INTEL, WAR-GAME & ALLIANCES -->
+  <aside class="hud-blade blade-left" id="bladeLeft">
+    <div class="blade-tabs">
+      <button class="blade-tab active" data-left-tab="wargame">War-game gates</button>
+      <button class="blade-tab" data-left-tab="conflicts">Flashpoints</button>
+      <button class="blade-tab" data-left-tab="blocs">Blocs & GDP</button>
+    </div>
+
+    <!-- Subview A: Chokepoint Blockade Simulator -->
+    <div class="blade-body active" id="view-wargame">
+      <div class="section-banner">
+        <span>Maritime chokepoints</span>
+        <span class="banner-actions">
+          <button class="btn-reset btn-live" id="btnLiveGates" title="Restore real-world gate states (curated baseline), escalating any open gate the live RSS/GDELT feeds flag as contested">LIVE</button>
+          <button class="btn-reset btn-dice" id="btnRandomGates" title="Randomize every gate (weighted: mostly open, some contested, a few blockaded)">Randomize</button>
+          <button class="btn-reset" id="btnResetGates" title="Set every gate to OPEN (peacetime counterfactual)">All open</button>
+        </span>
+      </div>
+      <p class="helper-copy">Change a gate to model its effect on shipping routes and risk. Choose <b>Live</b> to restore the current baseline.</p>
+      <div class="random-note" id="gateRandomNote" hidden></div>
+      <div id="chokepointList" class="stack-list"></div>
+    </div>
+
+    <!-- Subview B: Active Military Flashpoints + Live OSINT / Domepolitical / Sovereign Feeds -->
+    <div class="blade-body" id="view-conflicts">
+      <div class="section-banner">
+        <span>Active kinetic &amp; live feeds</span>
+        <span class="banner-actions">
+          <button class="btn-reset btn-dice" id="btnAddFeedInline" title="Add Live RSS Feed, Domepolitical Alert, Camera Stream or Sovereign Property">+ Upload / node</button>
+          <button class="btn-reset" id="btnForceSyncOsint" title="Force refresh live RSS & GDELT OSINT feeds">↻ Sync</button>
+          <span class="badge-live" id="theaterCount">— Theaters</span>
+        </span>
+      </div>
+      <div id="conflictList" class="stack-list"></div>
+    </div>
+
+    <!-- Subview C: Alliance & Economic Blocs -->
+    <div class="blade-body" id="view-blocs">
+      <div class="section-banner">
+        <span>Alliances & economic communities</span>
+      </div>
+      <div id="blocTelemetry" class="telemetry-card"></div>
+      <div id="blocGrid" class="bloc-grid"></div>
+    </div>
+
+  </aside>
+
+  <!-- 4. DESKTOP RIGHT BLADE: CORRIDOR CHEMISTRY & NATION DOSSIER -->
+  <aside class="hud-blade blade-right" id="bladeRight">
+    <div class="blade-tabs">
+      <button class="blade-tab active" data-right-tab="chemistry">Corridor chemistry</button>
+      <button class="blade-tab" data-right-tab="dossier">Nation dossier</button>
+      <button class="blade-tab" data-right-tab="market">Market impact</button>
+    </div>
+
+    <!-- Subview A: Trading Corridor Chemistry & Dijkstra Telemetry -->
+    <div class="blade-body active" id="view-chemistry">
+      <div class="pair-selectors">
+        <div class="select-box">
+          <label for="selOrigin">Origin</label>
+          <select id="selOrigin"></select>
+        </div>
+        <div class="pair-buttons">
+          <button class="btn-swap" id="btnSwapPair" title="Swap Nodes">⇄</button>
+          <button class="btn-swap" id="btnRandomPair" title="Random corridor" style="font-family:var(--font-mono);font-size:9px;font-weight:700;">RND</button>
+        </div>
+        <div class="select-box">
+          <label for="selDest">Destination</label>
+          <select id="selDest"></select>
+        </div>
+      </div>
+
+      <div class="preset-bar" id="presetBar"></div>
+      <div id="chemistryOutput"></div>
+    </div>
+
+    <!-- Subview C: Market impact (historical analog reactions for disrupted gates) -->
+    <div class="blade-body" id="view-market">
+      <div id="marketOutput"></div>
+    </div>
+
+    <!-- Subview B: Nation Dossier & World Bank Live Sparkline -->
+    <div class="blade-body" id="view-dossier">
+      <div class="select-box mb-8">
+        <label for="dossierSearch">Search nations</label>
+        <input id="dossierSearch" class="search-input" type="search" placeholder="Type a name or code, e.g. Ghana, GHA" autocomplete="off" />
+        <div id="dossierResults" class="search-results" hidden></div>
+      </div>
+      <div class="select-box mb-8">
+        <label for="selDossierNation">Or browse by region</label>
+        <select id="selDossierNation"></select>
+      </div>
+      <div id="dossierOutput"></div>
+    </div>
+  </aside>
+
+  <!-- 5. FLOATING KINEMATIC TIME-WARP, VESSEL CLASS & LIVE CURSOR GEODESIC BAR -->
+  <button class="phone-sim-btn" id="btnPhoneSim" type="button" aria-expanded="false">SIM 1x</button>
+  <div class="kinematic-bar" id="kinematicBar">
+    <div class="kin-group">
+      <span class="kin-label">Sim speed</span>
+      <button class="kin-btn" data-speed="0">Pause</button>
+      <button class="kin-btn active" data-speed="1">1x</button>
+      <button class="kin-btn" data-speed="15">15x</button>
+      <button class="kin-btn" data-speed="45">45x</button>
+    </div>
+    <div class="kin-divider"></div>
+    <div class="kin-group">
+      <span class="kin-label">Vessel kts</span>
+      <select id="selVesselKts" class="kin-select">
+        <option value="14">14 kts (VLCC Tanker / Bulk)</option>
+        <option value="18" selected>18 kts (ULCV Container)</option>
+        <option value="22">22 kts (Fast Sealift / Ro-Ro)</option>
+      </select>
+    </div>
+    <div class="kin-divider"></div>
+    <div class="kin-group">
+      <span class="kin-label">LIVE</span>
+      <span id="liveStrip"><span class="kin-coords" style="color:#64748b;">connecting…</span></span>
+    </div>
+    <div class="kin-divider"></div>
+    <div class="kin-group">
+      <span class="kin-label">Geodesic cursor</span>
+      <span id="cursorCoords" class="kin-coords">22.00°N, 025.00°E</span>
+    </div>
+  </div>
+
+  <!-- 6. LIVE FEED / SOVEREIGN NODE UPLOADER & STREAM MODAL -->
+  <div class="stratcom-modal-backdrop" id="feedModalBackdrop" hidden>
+    <div class="stratcom-modal">
+      <div class="section-banner" style="margin-bottom:10px;">
+        <span>Live feed uploader &amp; sovereign node registry</span>
+        <button class="btn-reset" id="btnCloseFeedModal">✕ Close</button>
+      </div>
+
+      <div class="modal-tabs">
+        <button class="modal-tab active" data-mod-tab="sovereign">Sovereign site / HQ</button>
+        <button class="modal-tab" data-mod-tab="rss">Live RSS / news source</button>
+        <button class="modal-tab" data-mod-tab="file">GeoJSON / CSV / stream</button>
+      </div>
+
+      <!-- Tab 1: Add Sovereign Property / Home HQ / Site of Operation (Wires into Dijkstra!) -->
+      <div class="modal-pane active" id="mod-pane-sovereign">
+        <p class="helper-copy">Register your own Home HQ, global living quarters, or operational sites. Each site is automatically wired into the Dijkstra trade network so you can compute exact <b>$/tonne</b> freight to/from any nation or port, and attach live camera/telemetry streams.</p>
+        <div class="modal-form-grid">
+          <div class="select-box">
+            <label>Site designation</label>
+            <input id="sovName" class="search-input" type="text" maxlength="80" placeholder="e.g. Field Office / Accra Site" />
+          </div>
+          <div class="select-box">
+            <label>Host nation (ISO3 for macro)</label>
+            <input id="sovHost" class="search-input" type="text" value="USA" maxlength="3" placeholder="USA, GHA, ZWE..." />
+          </div>
+          <div class="select-box">
+            <label>Latitude (°N, negative °S)</label>
+            <input id="sovLat" class="search-input" type="number" step="0.0001" value="38.9072" />
+          </div>
+          <div class="select-box">
+            <label>Longitude (°E, negative °W)</label>
+            <input id="sovLng" class="search-input" type="number" step="0.0001" value="-77.0369" />
+          </div>
+          <div class="select-box" style="grid-column:1 / -1;">
+            <label>Live camera, HLS (.m3u8), MP4 or telemetry link (optional)</label>
+            <input id="sovStream" class="search-input" type="text" placeholder="http://.../stream.m3u8, local webcam/ESP32 URL, or dashboard link" />
+          </div>
+          <div class="select-box" style="grid-column:1 / -1;">
+            <label>Tactical / operational notes</label>
+            <input id="sovNotes" class="search-input" type="text" maxlength="500" placeholder="Command terminal, perimeter sensors, or microgrid site" />
+          </div>
+        </div>
+        <button class="preset-chip active-cta" id="btnSaveSovereignSite" type="button">Register sovereign node in route network</button>
+      </div>
+
+      <!-- Tab 2: Add Live RSS / Media / Domepolitical News Source -->
+      <div class="modal-pane" id="mod-pane-rss" hidden>
+        <p class="helper-copy">Add any RSS/Atom news feed (Economic, Military, Financial, Geopolitical, or "Domepolitical" domestic/grid/infrastructure). The backend classifies and plots matching dispatches automatically.</p>
+        <div class="modal-form-grid">
+          <div class="select-box">
+            <label>Source label</label>
+            <input id="rssName" class="search-input" type="text" maxlength="80" placeholder="e.g. EIA ENERGY / DOMESTIC GRID / FINANCIAL" />
+          </div>
+          <div class="select-box">
+            <label>Domain category</label>
+            <select id="rssCategory" class="search-input">
+              <option value="DOMEPOLITICAL">DOMEPOLITICAL (Domestic / Grid / Property)</option>
+              <option value="GEOPOLITICAL">GEOPOLITICAL (Diplomacy / Sovereignty)</option>
+              <option value="ECONOMIC">ECONOMIC &amp; FINANCIAL (Markets / Debt / Trade)</option>
+              <option value="MILITARY">MILITARY &amp; NAVAL (Kinetic / Fleet)</option>
+              <option value="FREIGHT">FREIGHT &amp; SUPPLY CHAIN (Ports / Tonnage)</option>
+            </select>
+          </div>
+          <div class="select-box" style="grid-column:1 / -1;">
+            <label>RSS / Atom XML feed URL</label>
+            <input id="rssUrl" class="search-input" type="url" maxlength="500" placeholder="https://..." />
+          </div>
+          <div class="select-box">
+            <label>Default lat (if unclassified)</label>
+            <input id="rssLat" class="search-input" type="number" step="0.01" value="38.91" />
+          </div>
+          <div class="select-box">
+            <label>Default lng (if unclassified)</label>
+            <input id="rssLng" class="search-input" type="number" step="0.01" value="-77.04" />
+          </div>
+        </div>
+        <button class="preset-chip active-cta" id="btnSaveRssFeed" type="button">Subscribe &amp; ingest live RSS wire</button>
+      </div>
+
+      <!-- Tab 3: Upload GeoJSON / CSV or Pin Custom Live Event / Video Stream -->
+      <div class="modal-pane" id="mod-pane-file" hidden>
+        <p class="helper-copy">Drop a <b>.geojson</b> or <b>.csv</b> file (with <code>lat,lng,title,category</code> columns) to plot custom intelligence points immediately.</p>
+        <div class="select-box" style="margin-bottom:10px;">
+          <label>Select .GeoJSON, .JSON or .CSV file</label>
+          <input id="feedFileInput" class="search-input" type="file" accept=".geojson,.json,.csv" />
+        </div>
+        <button class="preset-chip active-cta" id="btnUploadFeedFile" type="button">Parse &amp; plot telemetry file</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6B. LEGEND & LEXICON (content is built by js/legend.js) -->
+  <div class="stratcom-modal-backdrop" id="legendBackdrop" hidden>
+    <div class="stratcom-modal legend-modal" role="dialog" aria-modal="true" aria-label="Legend and lexicon">
+      <div class="section-banner" style="margin-bottom:10px;">
+        <span>Legend &amp; lexicon</span>
+        <button class="btn-reset" id="btnCloseLegend">✕ Close</button>
+      </div>
+      <div class="legend-head">
+        <input id="legendSearch" class="search-input" type="search" placeholder="Search a term: FEU, contested, P90, bps…" autocomplete="off" />
+      </div>
+      <div class="legend-tabs">
+        <button class="modal-tab active" data-legend-tab="symbols">Map symbols</button>
+        <button class="modal-tab" data-legend-tab="terms">Terms</button>
+        <button class="modal-tab" data-legend-tab="scoring">Scoring</button>
+        <button class="modal-tab" data-legend-tab="data">Data &amp; limits</button>
+      </div>
+      <div class="legend-body">
+        <div class="legend-pane" id="legend-pane-symbols"></div>
+        <div class="legend-pane" id="legend-pane-terms" hidden></div>
+        <div class="legend-pane" id="legend-pane-scoring" hidden></div>
+        <div class="legend-pane" id="legend-pane-data" hidden></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. MOBILE 3-SNAP BOTTOM SHEET & THUMB DOCK (< 1024px) -->
+  <section class="mobile-sheet" id="mobileSheet" data-snap="collapsed">
+    <div class="sheet-grabber" id="sheetGrabber">
+      <div class="grabber-pill"></div>
+      <div class="sheet-header-row">
+        <span id="mobileSheetTitle">Corridor chemistry</span>
+        <div class="snap-controls">
+          <button class="snap-btn" data-target-snap="split">Split</button>
+          <button class="snap-btn" data-target-snap="full">Full</button>
+          <button class="snap-btn" data-target-snap="collapsed" aria-label="Close panel">✕</button>
+        </div>
+      </div>
+    </div>
+    <div class="sheet-content" id="mobileSheetContent"></div>
+  </section>
+
+  <nav class="mobile-dock" id="mobileDock" aria-label="Workspace panels">
+    <button class="dock-btn active" data-mob-panel="map">
+      <span class="dock-ico"><svg viewBox="0 0 18 18"><circle cx="9" cy="9" r="7"/><path d="M2 9h14M9 2c3 3 3 11 0 14M9 2c-3 3-3 11 0 14"/></svg></span><span>Map only</span>
+    </button>
+    <button class="dock-btn" data-mob-panel="chemistry">
+      <span class="dock-ico"><svg viewBox="0 0 18 18"><path d="M9 2l6 3.5v7L9 16l-6-3.5v-7z"/><path d="M9 6v6M6 9h6"/></svg></span><span>Chemistry</span>
+    </button>
+    <button class="dock-btn" data-mob-panel="wargame">
+      <span class="dock-ico"><svg viewBox="0 0 18 18"><path d="M3 3v12M15 3v12M3 6h12M3 12h12M7 6v6M11 6v6"/></svg></span><span>War-game</span>
+    </button>
+    <button class="dock-btn" data-mob-panel="dossier">
+      <span class="dock-ico"><svg viewBox="0 0 18 18"><path d="M3 15V9M7 15V4M11 15V7M15 15v-4M2 15h14"/></svg></span><span>Dossier</span>
+    </button>
+    <button class="dock-btn" data-mob-panel="market">
+      <span class="dock-ico"><svg viewBox="0 0 18 18"><path d="M2 14l4-5 3 3 5-7"/><path d="M11 5h3v3"/></svg></span><span>Market</span>
+    </button>
+    <button class="dock-btn" data-mob-panel="conflicts">
+      <span class="dock-ico"><svg viewBox="0 0 18 18"><circle cx="9" cy="9" r="5"/><path d="M9 1v5M9 12v5M1 9h5M12 9h5"/></svg></span><span>Intel</span>
+    </button>
+    <button class="dock-btn" data-mob-panel="blocs">
+      <span class="dock-ico"><svg viewBox="0 0 18 18"><circle cx="4" cy="5" r="2"/><circle cx="14" cy="5" r="2"/><circle cx="9" cy="14" r="2"/><path d="M6 5h6M5 7l3 5M13 7l-3 5"/></svg></span><span>Blocs</span>
+    </button>
+  </nav>
+
+  <!-- External Leaflet JS, MapLibre GL JS (for 3D Globe) + Modular ES6 Entrypoint -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
+  <script type="module" src="./js/ux.js?v=5.0.0"></script>
+  <script type="module" src="./js/flow.js?v=5.1.1"></script>
+  <script type="module" src="./js/main.js?v=5.1.1"></script>
+  <script type="module" src="./js/legend.js?v=4.6.6"></script>
+</body>
+</html>
