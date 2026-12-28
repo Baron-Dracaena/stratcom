@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="./css/hud.css?v=5.7.1" />
   <link rel="stylesheet" href="./css/skin-v5.css?v=5.0.0" />
   <link rel="stylesheet" href="./css/flow.css?v=5.1.0" />
-  <link rel="stylesheet" href="./css/atlas.css?v=3" />
+  <link rel="stylesheet" href="./css/atlas.css?v=5.9.4" />
 
   <!-- Installable as a desktop / phone app (Chrome, Edge: install icon in the address bar) -->
   <link rel="manifest" href="./data/stratcom.webmanifest" />
@@ -82,10 +82,10 @@
       <button class="layer-chip active" data-layer="conflicts">Conflicts</button>
       <button class="layer-chip active" data-layer="corridors">Lanes</button>
       <button class="layer-chip active" data-layer="vessels" title="Simulated fleet movements along the lanes (not real positions)">Sim fleets</button>
-      <button class="layer-chip active" data-layer="ais" title="Live AIS ship positions from aisstream.io (needs a free key; see the LIVE strip)">Live AIS</button>
-      <button class="layer-chip active" data-layer="gdelt" title="GDELT 2.0 events (protest, coercion, assault, fight, mass violence), geocoded from news, last 24 h, every 15 min">GDELT</button>
+      <button class="layer-chip" data-layer="ais" disabled title="Checking ship feed">AIS pending</button>
+      <button class="layer-chip active" data-layer="gdelt" title="GDELT 2.0 events (protest, coercion, assault, fight, mass violence), geocoded from news, last 24 h. See Intel for the latest update">GDELT</button>
       <button class="layer-chip active" data-layer="chokepoints">Chokepoints</button>
-      <button class="layer-chip" id="btnOpenFeedModal" title="Upload Live OSINT Feed, Domepolitical Stream, or Sovereign Property Node">+ Live feed</button>
+      <button class="layer-chip" id="btnOpenFeedModal" title="Import points or register a site">+ Import</button>
       <button class="layer-chip" id="btnToggleHUD" title="Toggle Fullscreen Map">HUD</button>
       <button class="layer-chip" id="btnOpenLegend" title="Map symbols, terminology, scoring and data limits (press ?)">Legend</button>
     </div>
@@ -119,8 +119,8 @@
       <div class="section-banner">
         <span>Flashpoints</span>
         <span class="banner-actions">
-          <button class="btn-reset btn-dice" id="btnAddFeedInline" title="Add Live RSS Feed, Domepolitical Alert, Camera Stream or Sovereign Property">+ Upload / node</button>
-          <button class="btn-reset" id="btnForceSyncOsint" title="Force refresh live RSS & GDELT OSINT feeds">↻ Sync</button>
+          <button class="btn-reset btn-dice" id="btnAddFeedInline" title="Import points or register a site">+ Import</button>
+          <button class="btn-reset" id="btnForceSyncOsint" title="Refresh available reports">↻ Sync</button>
           <span class="badge-live" id="theaterCount">— Theaters</span>
         </span>
       </div>
@@ -148,6 +148,7 @@
 
     <!-- Subview A: Trading Corridor Chemistry & Dijkstra Telemetry -->
     <div class="blade-body active" id="view-chemistry">
+      <div class="pair-note" role="status" id="pairWarning"></div>
       <div class="pair-selectors">
         <div class="select-box">
           <label for="selOrigin">Origin</label>
@@ -208,7 +209,7 @@
     </div>
     <div class="kin-divider"></div>
     <div class="kin-group">
-      <span class="kin-label">LIVE</span>
+      <span class="kin-label">Feeds</span>
       <span id="liveStrip"><span class="kin-coords" style="color:#64748b;">connecting…</span></span>
     </div>
     <div class="kin-divider"></div>
@@ -222,19 +223,19 @@
   <div class="stratcom-modal-backdrop" id="feedModalBackdrop" hidden>
     <div class="stratcom-modal">
       <div class="section-banner" style="margin-bottom:10px;">
-        <span>Live feed uploader &amp; sovereign node registry</span>
+        <span>Imports &amp; sites</span>
         <button class="btn-reset" id="btnCloseFeedModal">✕ Close</button>
       </div>
 
       <div class="modal-tabs">
         <button class="modal-tab active" data-mod-tab="sovereign">Sovereign site / HQ</button>
-        <button class="modal-tab" data-mod-tab="rss">Live RSS / news source</button>
-        <button class="modal-tab" data-mod-tab="file">GeoJSON / CSV / stream</button>
+        <button class="modal-tab" data-mod-tab="rss" hidden>RSS feed</button>
+        <button class="modal-tab" data-mod-tab="file">GeoJSON / CSV</button>
       </div>
 
       <!-- Tab 1: Add Sovereign Property / Home HQ / Site of Operation (Wires into Dijkstra!) -->
       <div class="modal-pane active" id="mod-pane-sovereign">
-        <p class="helper-copy">Register your own Home HQ, global living quarters, or operational sites. Each site is automatically wired into the Dijkstra trade network so you can compute exact <b>$/tonne</b> freight to/from any nation or port, and attach live camera/telemetry streams.</p>
+        <p class="helper-copy">Add a site to estimate freight per tonne at the selected vessel speed. You can also attach a camera or telemetry link.</p>
         <div class="modal-form-grid">
           <div class="select-box">
             <label>Site designation</label>
@@ -253,7 +254,7 @@
             <input id="sovLng" class="search-input" type="number" step="0.0001" value="-77.0369" />
           </div>
           <div class="select-box" style="grid-column:1 / -1;">
-            <label>Live camera, HLS (.m3u8), MP4 or telemetry link (optional)</label>
+            <label>Camera, HLS (.m3u8), MP4 or telemetry link (optional)</label>
             <input id="sovStream" class="search-input" type="text" placeholder="http://.../stream.m3u8, local webcam/ESP32 URL, or dashboard link" />
           </div>
           <div class="select-box" style="grid-column:1 / -1;">
@@ -266,6 +267,7 @@
 
       <!-- Tab 2: Add Live RSS / Media / Domepolitical News Source -->
       <div class="modal-pane" id="mod-pane-rss" hidden>
+        <div id="rssFeedback" role="status" class="import-feedback"></div>
         <p class="helper-copy">Add any RSS/Atom news feed (Economic, Military, Financial, Geopolitical, or "Domepolitical" domestic/grid/infrastructure). The backend classifies and plots matching dispatches automatically.</p>
         <div class="modal-form-grid">
           <div class="select-box">
@@ -295,17 +297,18 @@
             <input id="rssLng" class="search-input" type="number" step="0.01" value="-77.04" />
           </div>
         </div>
-        <button class="preset-chip active-cta" id="btnSaveRssFeed" type="button">Subscribe &amp; ingest live RSS wire</button>
+        <button class="preset-chip active-cta" id="btnSaveRssFeed" type="button">Subscribe to feed</button>
       </div>
 
       <!-- Tab 3: Upload GeoJSON / CSV or Pin Custom Live Event / Video Stream -->
       <div class="modal-pane" id="mod-pane-file" hidden>
-        <p class="helper-copy">Drop a <b>.geojson</b> or <b>.csv</b> file (with <code>lat,lng,title,category</code> columns) to plot custom intelligence points immediately.</p>
+        <p class="helper-copy">Select GeoJSON points or a CSV with <b>lat, lng, title, category</b> columns. Imported points stay in this session.</p>
         <div class="select-box" style="margin-bottom:10px;">
           <label>Select .GeoJSON, .JSON or .CSV file</label>
           <input id="feedFileInput" class="search-input" type="file" accept=".geojson,.json,.csv" />
         </div>
-        <button class="preset-chip active-cta" id="btnUploadFeedFile" type="button">Parse &amp; plot telemetry file</button>
+        <div id="importFeedback" role="status" class="import-feedback"></div>
+        <button class="preset-chip active-cta" id="btnUploadFeedFile" type="button">Preview points</button>
       </div>
     </div>
   </div>
@@ -378,9 +381,9 @@
   <!-- External Leaflet JS, MapLibre GL JS (for 3D Globe) + Modular ES6 Entrypoint -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
-  <script type="module" src="./js/ux.js?v=5.9.3"></script>
-  <script type="module" src="./js/flow.js?v=5.7.1"></script>
-  <script type="module" src="./js/main.js?v=5.9.3"></script>
-  <script type="module" src="./js/legend.js?v=5.9.3"></script>
+  <script type="module" src="./js/ux.js?v=5.9.4"></script>
+  <script type="module" src="./js/flow.js?v=5.9.4"></script>
+  <script type="module" src="./js/main.js?v=5.9.4"></script>
+  <script type="module" src="./js/legend.js?v=5.9.4"></script>
 </body>
 </html>

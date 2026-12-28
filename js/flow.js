@@ -338,7 +338,7 @@ const monitor = {
     const el = document.createElement('div');
     el.className = 'flow-monitor-hud';
     el.innerHTML = `<div class="fm-time"></div><div class="fm-date"></div><div class="fm-theatre"></div>
-      <div class="fm-gates"></div><div class="fm-hint">Monitor mode · any key or click to return</div>`;
+      <div class="fm-source"></div><div class="fm-gates"></div><div class="fm-hint">Monitor mode · any key or click to return</div>`;
     document.body.appendChild(el);
     this.el = el;
   },
@@ -384,6 +384,7 @@ const monitor = {
     $('.fm-date', this.el).textContent = `${d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })} · ${d.toISOString().slice(11, 16)}Z`;
     const st = { open: 0, contested: 0, blockaded: 0 };
     (ctx?.chokepoints || []).forEach(g => { st[g.state] = (st[g.state] || 0) + 1; });
+    $('.fm-source', this.el).textContent = ctx.gateSource();
     $('.fm-gates', this.el).innerHTML = `<span class="o">${st.open} open</span><span class="c">${st.contested} contested</span><span class="b">${st.blockaded} blockaded</span>`;
   }
 };

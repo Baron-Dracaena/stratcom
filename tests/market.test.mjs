@@ -179,9 +179,10 @@ test('panel escapes gate names and event labels', () => {
   assert.ok(html.includes('&lt;script&gt;'));
 });
 
-test('panel tells you how to build analogs when the file is missing', () => {
+test('panel offers retry and avoids claiming missing history on download failure', () => {
   const html = renderMarketPanel(evaluateMarketImpact(gates('blockaded', 'open'), null, exposure), null);
-  assert.match(html, /python tools\/build_analogs\.py/);
+  assert.match(html, /data-retry="market"/);
+  assert.doesNotMatch(html, /python|No historical analog/);
   assert.match(html, /SUEZ \/ BAB/);
 });
 

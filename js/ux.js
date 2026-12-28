@@ -173,7 +173,7 @@ function items() {
   const out = [];
   const push = (kind, ic, title, sub, run, weight = 0) => out.push({ kind, ic, title, sub, run, weight });
   $$('.theater-pill').forEach((b, i) => push('Theatre', '◎', b.textContent.trim(), i < 9 ? `key ${i + 1}` : '', () => b.click(), 2));
-  $$('.layer-chip[data-layer]').forEach(b => push('Layer', b.classList.contains('active') ? '●' : '○',
+  $$('.layer-chip[data-layer]:enabled').forEach(b => push('Layer', b.classList.contains('active') ? '●' : '○',
     `${b.classList.contains('active') ? 'Hide' : 'Show'} ${b.textContent.trim()}`, 'layer', () => b.click()));
   const btn = (id, title, sub, ic = '›') => { const b = document.getElementById(id); if (b) push('Action', ic, title, sub, () => b.click(), 1); };
   btn('btnToggleHUD', 'Hide / show the panels', 'key h');
@@ -181,7 +181,7 @@ function items() {
   btn('btnLiveGates', 'Reset gates to default settings', 'war-game');
   btn('btnRandomGates', 'Randomize every gate', 'war-game', '⚄');
   btn('btnResetGates', 'Open every gate', 'war-game');
-  btn('btnOpenFeedModal', 'Add a feed or a site', 'live feed', '+');
+  btn('btnOpenFeedModal', 'Import points or add a site', 'upload CSV GeoJSON', '+');
   $$('.layer-chip:not([data-layer])').forEach(b => {
     const t = b.textContent.trim();
     if (/Sat map|3D Earth/i.test(t)) push('Action', '◐', `Toggle ${t}`, 'basemap', () => b.click(), 1);

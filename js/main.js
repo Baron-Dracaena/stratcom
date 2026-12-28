@@ -1,3 +1,4 @@
+import { parsePoints, coordinate } from './import-points.js?v=5.9.4';
 import { StratcomGlobe3D } from './globe-3d.js?v=5.7.1';
 // ============================================================================
 // LAYER 4B: MAIN APPLICATION CONTROLLER, KEYLESS BASEMAPS, 3D GLOBE & KINEMATICS (v4.4)
@@ -9,27 +10,27 @@ import {
 } from '../data/intel-store.js';
 import { splitAntimeridian, bearingDeg, computeShortestRoute, haversineNM, edgeGeometry, registerSovereignSiteInMesh } from './math-geodesic.js';
 import { evaluateCorridorChemistry } from './chemistry-engine.js';
-import { fetchWorldBankTelemetry, buildSparklineSVG } from './api-worldbank.js';
+import { fetchWorldBankTelemetry, buildSparklineSVG } from './api-worldbank.js?v=5.9.4';
 import {
   fetchLiveOsintEvents, fetchPersistedGates, persistGateState, resetPersistedGates,
   fetchSovereignSites, saveSovereignSite, subscribeCustomRssFeed
-} from './api-osint.js';
+} from './api-osint.js?v=5.9.4';
 import { loadNationMacro, fmt } from './nation-macro.js';
-import { initLiveFeeds, ago } from './live-layers.js?v=5.9.1';
-import { buildFlashpoints } from './flashpoints.js?v=5.8.0';
+import { initLiveFeeds, ago, feedSummary } from './live-layers.js?v=5.9.4';
+import { buildFlashpoints } from './flashpoints.js?v=5.9.4';
 import { liveGate, incidentHeadlines } from './live-gates.js?v=5.9.3';
 import { tierMark, weakest, macroTier } from './tiers.js?v=4.6.6';
 import { evaluateMarketImpact } from './market-engine.js?v=4.7.2';
-import { renderMarketPanel } from './market-panel.js?v=4.7.2';
+import { renderMarketPanel } from './market-panel.js?v=5.9.4';
 import { MARKET_EXPOSURE } from '../data/market-exposure.js?v=4.7.2';
 import { evaluateRungs, corridorFocus, mergeWatchlist } from './market-rungs.js?v=4.7.2';
-import { renderRungPanel, viewToggleHtml, MAX_PINS } from './market-rungs-panel.js?v=4.7.3';
+import { renderRungPanel, viewToggleHtml, MAX_PINS } from './market-rungs-panel.js?v=5.9.4';
 
 import * as M_STORE from '../data/intel-store.js';
 import * as M_GEO from './math-geodesic.js';
 import * as M_CHEM from './chemistry-engine.js';
-import * as M_WB from './api-worldbank.js';
-import * as M_OSINT from './api-osint.js';
+import * as M_WB from './api-worldbank.js?v=5.9.4';
+import * as M_OSINT from './api-osint.js?v=5.9.4';
 import * as M_MACRO from './nation-macro.js';
 
 const APP_BUILD = '4.3.0';
@@ -54,6 +55,8 @@ const state = {
   basemapMode: 'dark', // 'dark' | 'sat'
   globe3dActive: false,
   osintEvents: [],
+  uploads: [],
+  feedStatus: {},
   gdeltPoints: [],
   traffic: [],               // ship counts per gate, from an add-on (addonHost.setTraffic)
   hosted: false,             // true when this copy has no server (js/live-layers.js finds out)
@@ -377,7 +380,7 @@ function syncGlobe3DOverlays() {
     sites: sitesWithCoords,
     nations: NATIONS,
     conflicts: CONFLICTS,
-    osintEvents: state.osintEvents,
+    osintEvents: [...state.uploads, ...state.osintEvents],
     originId: state.originId,
     destId: state.destId,
     activeBloc: state.activeBloc,
@@ -448,7 +451,7 @@ function renderConflicts() {
   });
 
   // Render live OSINT / Domepolitical markers onto the conflicts layer
-  state.osintEvents.forEach(ev => {
+  [...state.uploads, ...state.osintEvents].forEach(ev => {
     const icon = L.divIcon({
       className: '',
       html: `<div class="osint-marker"></div>`,
@@ -469,11 +472,14 @@ function renderConflicts() {
 
 async function syncLiveOsintWire(force = false) {
   const data = await fetchLiveOsintEvents(force);
-  if (!data.events || !data.events.length) return null;
+  if (data.failed || !Array.isArray(data.events)) return null;
+  document.querySelector('[data-mod-tab="rss"]').hidden = false;
+  if (data.feeds?.length && !data.feeds.some(f => f.ok)) return null;
   state.osintEvents = data.events;
   renderConflicts();
   if (!applyLiveGates()) renderLeftBladeLists();
-  return Math.max(...data.events.map(e => +e.fetched_at || 0)) || null;   // when the backend fetched the wire
+  const fetched = Math.max(0, ...data.events.map(e => +e.fetched_at || 0));
+  return { at: fetched || (data.events.length ? null : Date.now() / 1000), empty: !data.events.length };
 }
 
 // Market impact tab: past reactions to the same gate + state (tools/build_analogs.py builds the file).
@@ -677,7 +683,7 @@ function renderNationNodes() {
     const active = site.id === state.originId || site.id === state.destId;
     const cls = site.sovereign ? `sovereign-marker${active ? ' active' : ''}` : `site-marker${active ? ' active' : ''}`;
     const streamLink = site.streamUrl
-      ? `<br/><a href="${escapeHtml(safeUrl(site.streamUrl))}" target="_blank" rel="noopener" style="color:#ECE6D8;">[Open Live Stream / Feed ↗]</a>`
+      ? `<br/><a href="${escapeHtml(safeUrl(site.streamUrl))}" target="_blank" rel="noopener" style="color:#ECE6D8;">[Open stream link ↗]</a>`
       : '';
     const notesLine = site.notes ? `<br/><span style="color:#CFCBC0;font-size:10.5px;">${escapeHtml(site.notes)}</span>` : '';
 
@@ -827,8 +833,11 @@ function renderChemistryAndRouteInner() {
        </div>`
     : '';
 
+  const economies = [...new Map([res.origin, res.dest].map(n => [n.host || n.id, n])).values()];
+  const missingPPP = economies.filter(n => !Number.isFinite(n.gdpPPP));
+  const ppp = missingPPP.length ? 'Unavailable' : fmt.trillions(economies.reduce((total, n) => total + n.gdpPPP, 0));
   const macroNote = res.missingMacro.length
-    ? `<div class="helper-copy prov-warn" style="margin:0 0 10px;">Missing macro figures for ${res.missingMacro.join(', ')}: run <b>tools/build_nations.py</b> to pull World Bank data. Economic pillar understated.</div>`
+    ? `<div class="helper-copy prov-warn" style="margin:0 0 10px;">Missing macro figures for ${escapeHtml(res.missingMacro.join(', '))}. Economic score may be understated. ${macroStatus.loaded ? '' : retryData('macro')}</div>`
     : '';
 
   const chainHtml = res.activeRoute.reachable
@@ -884,8 +893,9 @@ function renderChemistryAndRouteInner() {
         <div class="kpi-val" style="color:${t.warRiskBps > 50 ? '#E59A3A' : '#ECE6D8'};">+${t.warRiskBps} bps</div>
       </div>
       <div class="kpi-box">
-        <div class="kpi-label">Combined PPP GDP${tierMark(weakest(macroTier(res.origin.prov && res.origin.prov.gdpPPP), macroTier(res.dest.prov && res.dest.prov.gdpPPP)), 'World Bank where tagged, hand-entered where not; the weaker figure sets the mark')}</div>
-        <div class="kpi-val">$${((res.origin.gdpPPP || 0) + (res.dest.gdpPPP || 0)).toFixed(1)}T</div>
+        <div class="kpi-label">${economies.length === 1 ? 'Host PPP GDP' : 'Combined PPP GDP'}${tierMark(weakest(macroTier(res.origin.prov && res.origin.prov.gdpPPP), macroTier(res.dest.prov && res.dest.prov.gdpPPP)), 'World Bank where tagged, hand-entered where not; the weaker figure sets the mark')}</div>
+        <div class="kpi-val">${ppp}</div>
+        ${missingPPP.length ? `<div class="kpi-sub">Missing PPP for ${escapeHtml(missingPPP.map(n => n.host || n.id).join(', '))}</div>` : ''}
       </div>
     </div>
 
@@ -921,7 +931,29 @@ function renderChemistryAndRouteInner() {
 // ----------------------------------------------------------------------------
 // 4. RENDER NATION DOSSIER + ASYNC WORLD BANK SPARKLINE
 // ----------------------------------------------------------------------------
-async function renderDossier() {
+const retryData = key => `<button class="retry-data" data-retry="${key}">Retry</button>`;
+
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-retry]');
+  if (!button) return;
+  button.disabled = true;
+  button.textContent = 'Retrying…';
+  try {
+    if (button.dataset.retry === 'market') await loadMarketAnalogs();
+    if (button.dataset.retry === 'series') await renderDossier(true);
+    if (button.dataset.retry === 'macro') {
+      macroStatus = await loadNationMacro(NATIONS);
+      document.getElementById('selDossierNation').innerHTML = '';
+      syncAllViews();
+      await renderDossier();
+    }
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Retry';
+  }
+});
+
+async function renderDossier(retry = false) {
   const n = NATIONS[state.dossierId];
   const container = document.getElementById('dossierOutput');
 
@@ -933,7 +965,7 @@ async function renderDossier() {
       return `<div class="helper-copy prov-warn" style="margin:6px 0 0;">The World Bank does not publish data for this economy. No series shown.</div>`;
     }
     if (wb.unavailable) {
-      return `<div class="helper-copy prov-warn" style="margin:6px 0 0;">World Bank API unreachable. No series shown.</div>`;
+      return `<div class="helper-copy prov-warn" style="margin:6px 0 0;">${wb.unavailable === 'insufficient' ? 'Fewer than three annual GDP values available.' : 'Couldn’t load the World Bank series. ' + retryData('series')}</div>`;
     }
     return buildSparklineSVG(wb.series, '#ECE6D8') +
       `<div class="prov-tag" style="margin:4px 0 0;">Reported series to ${wb.lastYear}.</div>`;
@@ -947,7 +979,7 @@ async function renderDossier() {
   const ports = n.ports.map(p => `${escapeHtml(GRAPH_NODES[p.id].name)}${p.penaltyNM ? ' <span class="prov-tag">(secondary)</span>' : ''}`).join(' • ');
   const macroLine = macroStatus.loaded
     ? `World Bank data built ${macroStatus.generated}`
-    : 'World Bank data not built yet: run tools/build_nations.py';
+    : `Country data unavailable. ${retryData('macro')}`;
 
   const renderCard = (wb) => `
     <div class="intel-card" style="margin-bottom:10px;">
@@ -1007,7 +1039,7 @@ async function renderDossier() {
   container.innerHTML = renderCard(null);
   syncMobileMirrorIfActive('dossier');
 
-  const wb = await fetchWorldBankTelemetry(n.iso3);
+  const wb = await fetchWorldBankTelemetry(n.iso3, retry);
   if (state.dossierId === n.id) {
     container.innerHTML = renderCard(wb);
     syncMobileMirrorIfActive('dossier');
@@ -1017,6 +1049,109 @@ async function renderDossier() {
 // ----------------------------------------------------------------------------
 // 5. RENDER LEFT BLADE LISTS (WAR-GAME GATES, SOVEREIGN NODES, LIVE WIRE, BLOCS)
 // ----------------------------------------------------------------------------
+let lastIntelHtml;
+function renderIntel() {
+  // 5B-0. Sovereign Nodes & Operational Sites section at top of Flashpoints/Intel blade
+  const sovSites = Object.values(SITES).filter(s => !s.addon);
+  const sovHtml = sovSites.length ? `
+    <div class="section-banner" style="margin-top:2px;color:#ECE6D8;">
+      <span>Sovereign nodes &amp; saved sites</span>
+      <span>${sovSites.length} SITES</span>
+    </div>
+    ${sovSites.map(s => {
+      const gn = GRAPH_NODES[s.node] || { lat: 0, lng: 0 };
+      return `
+        <div class="intel-card" style="border-color:rgba(236,230,216,0.38);cursor:pointer;" data-c-lat="${gn.lat}" data-c-lng="${gn.lng}" data-site-id="${escapeHtml(s.id)}">
+          <div class="card-head">
+            <span style="font-family:var(--font-mono);font-size:9.5px;color:#E3C98F;">◆ ${s.sovereign ? 'SOVEREIGN HQ / NODE' : 'SAVED SITE'}</span>
+            <span style="font-family:var(--font-mono);font-size:9px;color:#ECE6D8;">${gn.lat.toFixed(2)}°, ${gn.lng.toFixed(2)}°</span>
+          </div>
+          <div style="font-size:12px;font-weight:600;color:#ECE6D8;">${escapeHtml(s.name)}</div>
+          ${s.notes ? `<div style="font-size:10.5px;color:#A9B0C2;margin-top:2px;">${escapeHtml(s.notes)}</div>` : ''}
+          ${s.streamUrl ? `<div style="margin-top:4px;"><a href="${escapeHtml(safeUrl(s.streamUrl))}" target="_blank" rel="noopener" style="font-family:var(--font-mono);font-size:9.5px;color:#4FB07C;">▶ Open stream link ↗</a></div>` : ''}
+        </div>
+      `;
+    }).join('')}
+  ` : '';
+
+  // 5B. Flashpoints: what is happening now (js/flashpoints.js), then the wire, then hand-written background
+  const { active, quiet, review } = buildFlashpoints(CONFLICTS, state.gdeltPoints, state.osintEvents);
+  const small = 'font-family:var(--font-mono);font-size:9.5px;';
+  const link = (url, text) => `<a href="${escapeHtml(safeUrl(url))}" target="_blank" rel="noopener noreferrer" style="color:#ECE6D8;display:block;font-size:11.5px;line-height:1.35;margin-top:5px;">${escapeHtml(text)}</a>`;
+  const reportLink = l => `<div class="report-place">${escapeHtml(l.place || 'Location unknown')} · URL summary</div>` +
+    link(l.url, `${l.headline} (${l.host}, ${ago(l.t)} ago)`);
+  const activeCard = f => {
+    const heads = [...f.heads].sort((a, b) => b.published - a.published).slice(0, 2).map(h => link(h.link, `${h.title} (${h.source}, ${ago(h.published)} ago)`));
+    const links = f.links.filter(l => l.headline).slice(0, Math.max(0, 3 - heads.length)).map(reportLink);
+    const counts = [f.events ? `${f.events} event report${f.events === 1 ? '' : 's'}, ${f.mentions} mentions` : '', f.heads.length ? `${f.heads.length} headline${f.heads.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+    return `
+    <div class="intel-card" style="border-color:rgba(226,100,92,0.45);cursor:pointer;" data-c-lat="${+f.lat}" data-c-lng="${+f.lng}">
+      <div class="card-head">
+        <span class="card-title">${escapeHtml(f.name)}</span>
+        <span style="${small}color:#E2645C;white-space:nowrap;">${f.isNew ? 'NEW · ' : ''}${ago(f.last)} ago</span>
+      </div>
+      <div style="${small}color:#E59A3A;">${counts}</div>
+      ${heads.join('')}${links.join('')}
+    </div>`;
+  };
+  const status = feedSummary(state.feedStatus);
+  const warning = status.tone !== 'ok' || (!state.hosted && status.newsWarn);
+  const feedNote = `<div class="feed-note${warning ? ' warn' : ''}">Events · ${escapeHtml(status.events)}${state.hosted ? '' : '<br>News · ' + escapeHtml(status.news)}</div>`;
+  const flagged = review.length ? `<details class="report-review"><summary>Check location · ${review.length}</summary>
+    The place tagged by the feed may disagree with the text in the link. These links are excluded from active reports.
+    ${review.map(reportLink).join('')}</details>` : '';
+  const uploads = state.uploads.length ? `<div class="section-banner"><span>Imported points</span><span>Session only</span></div>` +
+    state.uploads.map(p => `<div class="intel-card" data-c-lat="${p.lat}" data-c-lng="${p.lng}">
+      <div class="prov-tag">${escapeHtml(p.source)} · ${p.lat}°, ${p.lng}°</div>
+      ${p.link ? link(p.link, p.title) : escapeHtml(p.title)}</div>`).join('') : '';
+  const activeHtml = active.length ? `
+      <div class="section-banner" style="margin-top:8px;color:#E2645C;">
+        <span>Recent reports</span>
+        <span class="prov-tag">last 24 h of reports</span>
+      </div>
+      ${active.map(activeCard).join('')}
+      <p class="helper-copy">URL summaries use words from links. Locations and event types are machine-assigned and can be wrong. Open the source before relying on one. Events: <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer" style="color:#ECE6D8;">The GDELT Project</a>.</p>`
+    : `<p class="helper-copy" style="margin-top:8px;">${warning ? 'Current coverage is limited. Background notes follow.' : 'No active reports in the last 24 hours.'}</p>`;
+  const wireHtml = state.osintEvents.length ? `
+      <div class="section-banner" style="margin-top:8px;color:#E59A3A;">
+        <span>News wire</span>
+        <span>${state.osintEvents.length} ${state.osintEvents.length === 1 ? 'story' : 'stories'}</span>
+      </div>
+      ${state.osintEvents.slice(0, 15).map(ev => `
+        <div class="intel-card" style="border-color:rgba(229,154,58,0.35);cursor:pointer;" data-c-lat="${+ev.lat}" data-c-lng="${+ev.lng}">
+          <div class="card-head">
+            <span style="${small}color:#E59A3A;">${escapeHtml(ev.source)}${ev.published ? ` · ${ago(ev.published)} ago` : ''}</span>
+            <span style="${small}color:#ECE6D8;">${escapeHtml(ev.theater)}</span>
+          </div>
+          ${link(ev.link, ev.title)}
+        </div>
+      `).join('')}` : '';
+  const quietHtml = quiet.length ? `
+      <div class="section-banner" style="margin-top:10px;">
+        <span>Background theatres</span>
+        <span class="prov-tag">${DATA_VINTAGE.conflicts}</span>
+      </div>` + quiet.map(c => `
+    <div class="intel-card" style="cursor:pointer;opacity:.78;" data-c-lat="${c.lat}" data-c-lng="${c.lng}">
+      <div class="card-head">
+        <span class="card-title">${c.name}</span>
+        <span style="${small}color:#A9B0C2;">${c.asOf ? `written ${c.asOf}` : 'undated'}</span>
+      </div>
+      <div style="font-size:11px;color:#A9B0C2;">${c.summary}</div>
+    </div>`).join('') : '';
+  const list = document.getElementById('conflictList');
+  const expanded = list.querySelector('.report-review')?.open;
+  const html = feedNote + activeHtml + flagged + uploads + wireHtml + sovHtml + quietHtml;
+  if (html !== lastIntelHtml) {
+    lastIntelHtml = html;
+    list.innerHTML = html;
+  }
+  if (expanded && flagged) list.querySelector('.report-review').open = true;
+  const badge = document.getElementById('theaterCount');
+  if (badge) badge.textContent = active.length ? `${active.length} ACTIVE` : warning ? 'LIMITED' : 'BACKGROUND';
+
+  syncMobileMirrorIfActive('conflicts');
+}
+
 function renderLeftBladeLists() {
   const gateCard = cp => {
     const reference = liveStateOf(cp);
@@ -1060,85 +1195,7 @@ function renderLeftBladeLists() {
     regions.map(r => `<div class="bloc-group-label" style="margin:6px 0 0;">Inland corridor gates (${r})</div>` +
       land.filter(cp => (cp.region || 'Other') === r).map(gateCard).join('')).join('');
 
-  // 5B-0. Sovereign Nodes & Operational Sites section at top of Flashpoints/Intel blade
-  const sovSites = Object.values(SITES).filter(s => !s.addon);
-  const sovHtml = sovSites.length ? `
-    <div class="section-banner" style="margin-top:2px;color:#ECE6D8;">
-      <span>Sovereign nodes &amp; saved sites</span>
-      <span>${sovSites.length} SITES</span>
-    </div>
-    ${sovSites.map(s => {
-      const gn = GRAPH_NODES[s.node] || { lat: 0, lng: 0 };
-      return `
-        <div class="intel-card" style="border-color:rgba(236,230,216,0.38);cursor:pointer;" data-c-lat="${gn.lat}" data-c-lng="${gn.lng}" data-site-id="${escapeHtml(s.id)}">
-          <div class="card-head">
-            <span style="font-family:var(--font-mono);font-size:9.5px;color:#E3C98F;">◆ ${s.sovereign ? 'SOVEREIGN HQ / NODE' : 'SAVED SITE'}</span>
-            <span style="font-family:var(--font-mono);font-size:9px;color:#ECE6D8;">${gn.lat.toFixed(2)}°, ${gn.lng.toFixed(2)}°</span>
-          </div>
-          <div style="font-size:12px;font-weight:600;color:#ECE6D8;">${escapeHtml(s.name)}</div>
-          ${s.notes ? `<div style="font-size:10.5px;color:#A9B0C2;margin-top:2px;">${escapeHtml(s.notes)}</div>` : ''}
-          ${s.streamUrl ? `<div style="margin-top:4px;"><a href="${escapeHtml(safeUrl(s.streamUrl))}" target="_blank" rel="noopener" style="font-family:var(--font-mono);font-size:9.5px;color:#4FB07C;">▶ Open live feed / camera stream ↗</a></div>` : ''}
-        </div>
-      `;
-    }).join('')}
-  ` : '';
-
-  // 5B. Flashpoints: what is happening now (js/flashpoints.js), then the wire, then hand-written background
-  const { active, quiet } = buildFlashpoints(CONFLICTS, state.gdeltPoints, state.osintEvents);
-  const small = 'font-family:var(--font-mono);font-size:9.5px;';
-  const link = (url, text) => `<a href="${escapeHtml(safeUrl(url))}" target="_blank" rel="noopener noreferrer" style="color:#ECE6D8;display:block;font-size:11.5px;line-height:1.35;margin-top:5px;">${escapeHtml(text)}</a>`;
-  const activeCard = f => {
-    const heads = [...f.heads].sort((a, b) => b.published - a.published).slice(0, 2).map(h => link(h.link, `${h.title} (${h.source}, ${ago(h.published)} ago)`));
-    const links = f.links.filter(l => l.headline).slice(0, Math.max(0, 3 - heads.length)).map(l => link(l.url, `${l.headline} (${l.host}, ${ago(l.t)} ago)`));
-    const counts = [f.events ? `${f.events} event report${f.events === 1 ? '' : 's'}, ${f.mentions} mentions` : '', f.heads.length ? `${f.heads.length} headline${f.heads.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
-    return `
-    <div class="intel-card" style="border-color:rgba(226,100,92,0.45);cursor:pointer;" data-c-lat="${+f.lat}" data-c-lng="${+f.lng}">
-      <div class="card-head">
-        <span class="card-title">${escapeHtml(f.name)}</span>
-        <span style="${small}color:#E2645C;white-space:nowrap;">${f.isNew ? 'NEW · ' : ''}${ago(f.last)} ago</span>
-      </div>
-      <div style="${small}color:#E59A3A;">${counts}</div>
-      ${heads.join('')}${links.join('')}
-    </div>`;
-  };
-  const liveOn = state.gdeltPoints.length || state.osintEvents.length;
-  const activeHtml = active.length ? `
-      <div class="section-banner" style="margin-top:8px;color:#E2645C;">
-        <span>Happening now</span>
-        <span class="prov-tag">last 24 h of reports</span>
-      </div>
-      ${active.map(activeCard).join('')}
-      <p class="helper-copy">Places and event types are machine-read from news and can be wrong. Open the source before relying on one. Events: <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer" style="color:#ECE6D8;">The GDELT Project</a>.</p>`
-    : `<p class="helper-copy" style="margin-top:8px;">${liveOn ? 'No active reports in the last 24 hours.' : 'No live reports right now, so the notes below are background only.'}</p>`;
-  const wireHtml = state.osintEvents.length ? `
-      <div class="section-banner" style="margin-top:8px;color:#E59A3A;">
-        <span>News wire</span>
-        <span>${state.osintEvents.length} stories</span>
-      </div>
-      ${state.osintEvents.slice(0, 15).map(ev => `
-        <div class="intel-card" style="border-color:rgba(229,154,58,0.35);cursor:pointer;" data-c-lat="${+ev.lat}" data-c-lng="${+ev.lng}">
-          <div class="card-head">
-            <span style="${small}color:#E59A3A;">${escapeHtml(ev.source)}${ev.published ? ` · ${ago(ev.published)} ago` : ''}</span>
-            <span style="${small}color:#ECE6D8;">${escapeHtml(ev.theater)}</span>
-          </div>
-          ${link(ev.link, ev.title)}
-        </div>
-      `).join('')}` : '';
-  const quietHtml = quiet.length ? `
-      <div class="section-banner" style="margin-top:10px;">
-        <span>Background theatres</span>
-        <span class="prov-tag">${DATA_VINTAGE.conflicts}</span>
-      </div>` + quiet.map(c => `
-    <div class="intel-card" style="cursor:pointer;opacity:.78;" data-c-lat="${c.lat}" data-c-lng="${c.lng}">
-      <div class="card-head">
-        <span class="card-title">${c.name}</span>
-        <span style="${small}color:#A9B0C2;">${c.asOf ? `written ${c.asOf}` : 'undated'}</span>
-      </div>
-      <div style="font-size:11px;color:#A9B0C2;">${c.summary}</div>
-    </div>`).join('') : '';
-  document.getElementById('conflictList').innerHTML = activeHtml + wireHtml + sovHtml + quietHtml;
-  const badge = document.getElementById('theaterCount');
-  if (badge) badge.textContent = liveOn ? `${active.length} ACTIVE` : 'BACKGROUND';
+  renderIntel();
 
   // 5C. Blocs
   document.getElementById('blocGrid').innerHTML = BLOC_GROUPS.map(g => `
@@ -1195,7 +1252,7 @@ function initAutonomousVessels() {
         iconAnchor: [5, 5]
       })
     }).addTo(state.layers.vessels);
-    v.marker.bindTooltip(`<b>${v.name}</b>`, { direction: 'top' });
+    v.marker.bindTooltip(`<b>${v.name}</b> · Simulated`, { direction: 'top' });
     return v;
   });
 
@@ -1264,12 +1321,12 @@ function startKinematicLoop() {
       if (!v.marker.isTooltipOpen() || now - v.lastTip < TOOLTIP_REFRESH_MS) return;
       v.lastTip = now;
       if (v.severed) {
-        v.marker.setTooltipContent(`<b>${v.name}</b><br/>HOLDING — route severed`);
+        v.marker.setTooltipContent(`<b>${v.name}</b> · Simulated<br/>HOLDING — route severed`);
         return;
       }
       const p = positionAt(v);
       const hdg = Math.round(bearingDeg(p.a[0], p.a[1], p.b[0], p.b[1]));
-      v.marker.setTooltipContent(`<b>${v.name}</b><br/>HDG ${hdg}°T // ${v.kts} kts`);
+      v.marker.setTooltipContent(`<b>${v.name}</b> · Simulated<br/>HDG ${hdg}°T // ${v.kts} kts`);
     });
 
     requestAnimationFrame(tick);
@@ -1392,9 +1449,19 @@ function closePhoneMenus() {
     const b = document.getElementById(id); if (b) b.setAttribute('aria-expanded', 'false');
   });
 }
+function showAisAvailability(feed) {
+  const chip = document.querySelector('[data-layer="ais"]');
+  const available = feed?.status === 'live' && feed.tracked > 0;
+  chip.disabled = !available;
+  chip.classList.toggle('active', available && map.hasLayer(state.layers.ais));
+  chip.textContent = available ? 'Live AIS' : feed?.status === 'starting' ? 'AIS starting' : 'AIS unavailable';
+  chip.title = available ? 'Ship positions from aisstream.io' : 'Ship positions require a connected AIS source.';
+  updatePhoneMenuLabels();
+}
+
 function updatePhoneMenuLabels() {
   const th = document.querySelector('.theater-pill.active');
-  const chips = [...document.querySelectorAll('.header-controls .layer-chip[data-layer]')];
+  const chips = [...document.querySelectorAll('.header-controls .layer-chip[data-layer]:enabled')];
   const on = chips.filter(c => c.classList.contains('active')).length;
   const sp = document.querySelector('.kin-btn.active');
   const set = (id, t) => { const b = document.getElementById(id); if (b) b.textContent = t; };
@@ -1512,7 +1579,7 @@ function openMobilePanel(panelKey, snap = 'split') {
     wargame: 'War-game gates',
     dossier: 'Nation dossier',
     market: 'Market impact',
-    conflicts: 'Flashpoints & live feeds',
+    conflicts: 'Flashpoints & reports',
     blocs: 'Alliances & economic blocs'
   };
   document.getElementById('mobileSheetTitle').textContent = titles[panelKey] || ADDON_PANEL_TITLES[panelKey] || 'BASILISK';
@@ -1585,12 +1652,22 @@ function populateEndpointSelectors() {
   selDest.innerHTML = siteOptions + nationOptions;
   if (!selDos.innerHTML) selDos.innerHTML = nationOptions;
 
+  for (const option of selOrig.options) option.disabled = option.value === state.destId;
+  for (const option of selDest.options) option.disabled = option.value === state.originId;
   selOrig.value = state.originId;
   selDest.value = state.destId;
   selDos.value = state.dossierId;
 }
 
+let previousPair;
 function syncAllViews() {
+  // Selections may come from the map, a site, a preset or an add-on.
+  const duplicate = state.originId === state.destId;
+  if (duplicate && previousPair) [state.originId, state.destId] = previousPair;
+  previousPair = [state.originId, state.destId];
+  const warning = document.getElementById('pairWarning');
+  if (duplicate) warning.textContent = 'Choose two different locations. Previous route kept.';
+  else warning.textContent = '';
   populateEndpointSelectors();
   renderBackgroundCorridors();
   renderChokepointMarkers();
@@ -1787,14 +1864,18 @@ function initUIControls() {
   // 8B-2. Live Feed & Sovereign Node Uploader Modal Wiring
   const modalBackdrop = document.getElementById('feedModalBackdrop');
   const openModal = () => { modalBackdrop.hidden = false; };
-  const closeModal = () => { modalBackdrop.hidden = true; };
+  const closeModal = () => {
+    modalBackdrop.hidden = true;
+    document.getElementById('rssFeedback').textContent = '';
+  };
 
   document.getElementById('btnOpenFeedModal').addEventListener('click', openModal);
   document.getElementById('btnAddFeedInline').addEventListener('click', openModal);
   document.getElementById('btnCloseFeedModal').addEventListener('click', closeModal);
   document.getElementById('btnForceSyncOsint').addEventListener('click', async () => {
-    if (!state.hosted) await syncLiveOsintWire(true);
-    liveFeeds?.refresh();
+    const btn = document.getElementById('btnForceSyncOsint');
+    btn.disabled = true;
+    try { await liveFeeds?.refresh(); } finally { btn.disabled = false; }
   });
 
   document.querySelectorAll('[data-mod-tab]').forEach(tab => {
@@ -1827,80 +1908,88 @@ function initUIControls() {
     map.flyTo([lat, lng], 7, { duration: 1.2 });
   });
 
-  document.getElementById('btnSaveRssFeed').addEventListener('click', async () => {
-    const name = document.getElementById('rssName').value.trim() || 'CUSTOM OSINT WIRE';
-    const category = document.getElementById('rssCategory').value;
-    const url = document.getElementById('rssUrl').value.trim();
-    const lat = parseFloat(document.getElementById('rssLat').value) || 38.91;
-    const lng = parseFloat(document.getElementById('rssLng').value) || -77.04;
-    if (!url) return;
-
-    await subscribeCustomRssFeed({ source_name: `[${category}] ${name}`, url, default_lat: lat, default_lng: lng });
-    await syncLiveOsintWire(true);
-    closeModal();
-  });
-
-  document.getElementById('btnUploadFeedFile').addEventListener('click', async () => {
-    const fi = document.getElementById('feedFileInput');
-    if (!fi.files || !fi.files.length) return;
-    const file = fi.files[0];
-    const text = await file.text();
-    const injected = [];
-
-    if (file.name.endsWith('.json') || file.name.endsWith('.geojson')) {
-      const data = JSON.parse(text);
-      if (addonHooks.upload.some(fn => { try { return fn(data, file) === true; } catch (e) { console.warn('[BASILISK] add-on upload hook failed:', e); return false; } })) {
-        // An add-on recognised and took the file
-        fi.value = '';
-        closeModal();
+  const saveRss = document.getElementById('btnSaveRssFeed');
+  saveRss.addEventListener('click', async () => {
+    if (state.hosted || document.querySelector('[data-mod-tab="rss"]').hidden) return;
+    const input = id => document.getElementById(id).value.trim();
+    const feedback = document.getElementById('rssFeedback');
+    const lat = coordinate(input('rssLat') || '38.91', 90);
+    const lng = coordinate(input('rssLng') || '-77.04', 180);
+    const url = input('rssUrl');
+    feedback.classList.add('error');
+    if (lat == null || lng == null || ['rssLat', 'rssLng'].some(id => document.getElementById(id).validity.badInput) || !/^https?:\/\//i.test(url) || !document.getElementById('rssUrl').checkValidity()) {
+      feedback.textContent = 'Enter an HTTP or HTTPS address and valid coordinates.';
+      return;
+    }
+    saveRss.disabled = true;
+    feedback.textContent = 'Saving subscription…';
+    try {
+      const result = await subscribeCustomRssFeed({
+        source_name: `[${input('rssCategory')}] ${input('rssName') || 'CUSTOM OSINT WIRE'}`,
+        url, default_lat: lat, default_lng: lng
+      });
+      if (result?.ok !== true) {
+        feedback.textContent = 'Subscription unconfirmed. Check the feed address and server connection.';
         return;
       }
-      (data.features || []).forEach(f => {
-        if (f.geometry && f.geometry.coordinates) {
-          injected.push({
-            source: f.properties?.category || 'GEOJSON UPLOAD',
-            title: f.properties?.name || f.properties?.title || 'Uploaded Telemetry Point',
-            link: f.properties?.link || '#',
-            theater: f.properties?.theater || 'Custom Feed',
-            gate: f.properties?.gate || null,
-            lat: +f.geometry.coordinates[1],
-            lng: +f.geometry.coordinates[0]
-          });
-        }
-      });
-    } else if (file.name.endsWith('.csv')) {
-      const lines = text.trim().split('\n');
-      const hdr = lines[0].split(',').map(h => h.trim().toLowerCase());
-      const iLat = hdr.findIndex(h => h.includes('lat'));
-      const iLng = hdr.findIndex(h => h.includes('lon') || h.includes('lng'));
-      const iTit = hdr.findIndex(h => h.includes('title') || h.includes('name'));
-      const iCat = hdr.findIndex(h => h.includes('cat') || h.includes('source'));
-      lines.slice(1).forEach(line => {
-        const cols = line.split(',');
-        const lat = parseFloat(cols[iLat]), lng = parseFloat(cols[iLng]);
-        if (!isNaN(lat) && !isNaN(lng)) {
-          injected.push({
-            source: cols[iCat] || 'CSV TELEMETRY',
-            title: cols[iTit] || 'Custom Telemetry Point',
-            link: '#',
-            theater: 'Operator Upload',
-            gate: null,
-            lat,
-            lng
-          });
-        }
-      });
-    }
+      feedback.classList.remove('error');
+      feedback.textContent = 'Subscription saved. Check Intel for matching reports.';
+      document.getElementById('rssUrl').value = '';
+      liveFeeds?.refresh();
+    } finally { saveRss.disabled = false; }
+  });
 
-    if (injected.length) {
-      state.osintEvents = [...injected, ...state.osintEvents];
+  const fileInput = document.getElementById('feedFileInput');
+  const plot = document.getElementById('btnUploadFeedFile');
+  const feedback = document.getElementById('importFeedback');
+  let preview = null;
+  function resetPreview() {
+    preview = null;
+    plot.textContent = 'Preview points';
+    feedback.textContent = '';
+    feedback.classList.remove('error');
+  }
+  fileInput.addEventListener('change', resetPreview);
+  plot.addEventListener('click', async () => {
+    const file = fileInput.files?.[0];
+    plot.disabled = true;
+    try {
+      if (!file) throw new Error('Select a CSV or GeoJSON file first.');
+      if (!preview) {
+        const text = await file.text();
+        if (file !== fileInput.files[0]) return;
+        let geo;
+        if (/\.(geo)?json$/i.test(file.name)) {
+          geo = JSON.parse(text);
+          if (addonHooks.upload.some(fn => { try { return fn(geo, file) === true; } catch (e) { console.warn('[BASILISK] add-on upload hook failed:', e); return false; } })) {
+            fileInput.value = '';
+            resetPreview();
+            closeModal();
+            return;
+          }
+        } else if (!/\.csv$/i.test(file.name)) throw new Error('Choose a CSV, JSON or GeoJSON file.');
+        const { points, invalid } = parsePoints(file.name, text, geo);
+        const skipped = invalid.length ? ` Skipped ${invalid.length} invalid records (${invalid.slice(0, 6).join(', ')}${invalid.length > 6 ? '…' : ''}). Check coordinates, columns and point geometry.` : '';
+        if (!points.length) throw new Error('No valid points found.' + skipped);
+        preview = points;
+        feedback.classList.toggle('error', invalid.length > 0);
+        feedback.textContent = `${points.length} ready. ${points.slice(0, 3).map(p => `${p.title} (${p.lat}, ${p.lng})`).join(' · ')}${skipped} Session only.`;
+        plot.textContent = `Plot ${points.length} ${points.length === 1 ? 'point' : 'points'}`;
+        return;
+      }
+      const [first] = preview;
+      state.uploads = [...preview, ...state.uploads];
       renderConflicts();
-      renderLeftBladeLists();
+      renderIntel();
       switchBladeTab('left', 'conflicts');
-      map.flyTo([injected[0].lat, injected[0].lng], 5, { duration: 1.1 });
-    }
-    fi.value = '';
-    closeModal();
+      map.flyTo([first.lat, first.lng], 5, { duration: 1.1 });
+      fileInput.value = '';
+      resetPreview();
+      closeModal();
+    } catch (e) {
+      feedback.classList.add('error');
+      feedback.textContent = e instanceof SyntaxError ? 'Invalid JSON. Check the file format and try again.' : e.message;
+    } finally { plot.disabled = false; }
   });
 
   // 8B2. Clear view: the BASILISK title hides every bar and panel so the whole map shows
@@ -1930,6 +2019,7 @@ function initUIControls() {
   document.getElementById('selVesselKts').addEventListener('change', e => {
     state.vesselKts = +e.target.value;
     renderChemistryAndRoute();
+    renderMarketImpact();
   });
 
   // 8D. Mobile dock & snap controls
@@ -2161,6 +2251,8 @@ window.addEventListener('DOMContentLoaded', async () => {
   // v5 experience layer (js/ux.js): command palette, intro, keys. It only gets the map and read-only
   // lookups; every action it takes goes through the same buttons and functions the HUD uses.
   window.dispatchEvent(new CustomEvent('stratcom:ready', { detail: {
+    gateSource: () => state.gateMode === 'scenario' ? 'Your scenario' :
+      CHOKEPOINTS.some(cp => liveStateOf(cp).basis !== 'baseline') ? 'Estimated conditions' : 'Manual baseline',
     map, chokepoints: CHOKEPOINTS, nations: Object.values(NATIONS),
     /* add-ons extend the palette and the keys (addonHost.onSearch / addKey); read when used */
     searchItems: () => addonHooks.search.flatMap(fn => { try { return fn() || []; } catch (_) { return []; } }),
@@ -2177,8 +2269,18 @@ window.addEventListener('DOMContentLoaded', async () => {
     map,
     layers: { gdelt: state.layers.gdelt, ais: state.layers.ais },
     syncOsint: force => syncLiveOsintWire(force),
-    onHosted: () => { state.hosted = true; gateNote(); },
-    onGdelt: d => { state.gdeltPoints = d.points || []; renderLeftBladeLists(); },
+    onHosted: () => {
+      state.hosted = true;
+      showAisAvailability(null);
+      document.querySelector('[data-mod-tab="rss"]').hidden = true;
+      gateNote();
+    },
+    onAis: showAisAvailability,
+    onReports: (points, status) => {
+      state.gdeltPoints = points;
+      state.feedStatus = status;
+      renderIntel();
+    },
     stripEl: document.getElementById('liveStrip')
   });
   loadAddons();

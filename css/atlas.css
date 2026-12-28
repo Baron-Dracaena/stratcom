@@ -343,3 +343,17 @@ body.clean-view .atlas-mark { display: none; }
 #gateRandomNote strong { color: var(--text-primary); }
 #gateRandomNote .gate-source { display: block; margin-top: 3px; }
 #chokepointList .feed-signal { font-size: 11px; line-height: 1.4; }
+
+/* Feed provenance and import feedback */
+.layer-chip[data-layer]:disabled { opacity: .78; cursor: default; color: #bac5cd; }
+.layer-chip[data-layer]:disabled::before { display: none; }
+.modal-tab[hidden] { display: none !important; }
+.fm-source { color: #f5d7a1; font-size: 14px; margin-top: 8px; font-weight: 600; }
+.feed-note, .import-feedback:not(:empty), .pair-note:not(:empty) {
+  font-size: 12px; line-height: 1.5; color: #b9d5d3; padding: 9px 0; overflow-wrap: anywhere;
+}
+.feed-note.warn, .import-feedback.error, .pair-note { color: #efbf85; }
+.report-place { color: #adc1cc; font-size: 11px; line-height: 1.4; margin-top: 8px; }
+.retry-data { color: #f2cf96; background: transparent; border: 1px solid #8d795b; border-radius: 7px; padding: 7px 12px; margin: 6px 0 0 6px; cursor: pointer; }
+.report-review { font-size: 12px; margin: 10px 0; line-height: 1.5; color: #efbf85; }
+.report-review summary { cursor: pointer; }

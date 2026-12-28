@@ -24,10 +24,10 @@ export const NO_WB_COVERAGE = new Set(['TWN']);
 //    { unavailable: 'no-coverage' | 'offline' } otherwise. Failures are cached
 //    too so an offline session doesn't refetch on every dossier click.
 // ----------------------------------------------------------------------------
-export async function fetchWorldBankTelemetry(iso3) {
+export async function fetchWorldBankTelemetry(iso3, retry = false) {
   if (NO_WB_COVERAGE.has(iso3)) return { unavailable: 'no-coverage' };
   const hit = wbCache.get(iso3);
-  if (hit && !(hit.unavailable && Date.now() - hit.at > 60_000)) return hit; // retry failures after 60 s
+  if (!retry && hit && !(hit.unavailable && Date.now() - hit.at > 60_000)) return hit; // retry failures after 60 s
 
   try {
     const thisYear = new Date().getFullYear();
@@ -37,8 +37,8 @@ export async function fetchWorldBankTelemetry(iso3) {
     const json = await res.json();
 
     const rows = (json[1] || [])
-      .filter(r => r.value !== null)
-      .map(r => ({ year: r.date, val: +(r.value / 1e12).toFixed(2) }))
+      .filter(r => Number.isFinite(r.value) && /^\d{4}$/.test(r.date))
+      .map(r => ({ year: r.date, val: r.value / 1e12 }))
       .reverse();
 
     if (rows.length >= 3) {
@@ -47,6 +47,9 @@ export async function fetchWorldBankTelemetry(iso3) {
       wbCache.set(iso3, payload);
       return payload;
     }
+    const sparse = { unavailable: 'insufficient', at: Date.now() };
+    wbCache.set(iso3, sparse);
+    return sparse;
   } catch (_) {
     // fall through to the offline result
   }
@@ -69,7 +72,9 @@ export function buildSparklineSVG(series, strokeColor = '#38bdf8') {
   const vals = series.map(d => d.val);
   const minV = Math.min(...vals);
   const maxV = Math.max(...vals);
-  const span = Math.max(0.01, maxV - minV);
+  const span = maxV - minV || 1;
+  const [scale, unit] = maxV >= 1 ? [1, 'T'] : maxV >= 0.001 ? [1000, 'B'] : [1e6, 'M'];
+  const label = val => '$' + +(val * scale).toPrecision(3) + unit;
 
   const pts = series.map((d, i) => {
     const x = pad + (i / (series.length - 1)) * (w - pad * 2);
@@ -94,8 +99,8 @@ export function buildSparklineSVG(series, strokeColor = '#38bdf8') {
       <polygon points="${areaPts}" fill="url(#sparkGrad)" />
       <polyline fill="none" stroke="${strokeColor}" stroke-width="2" points="${polylinePts}" />
       <circle cx="${pts[pts.length - 1][0]}" cy="${pts[pts.length - 1][1]}" r="3.5" fill="${strokeColor}" />
-      <text x="${pad}" y="${h - 1}" fill="#64748b" font-size="9" font-family="Archivo">${first.year}: $${first.val}T</text>
-      <text x="${w - pad}" y="${h - 1}" text-anchor="end" fill="#f1f5f9" font-size="9" font-family="Archivo">${last.year}: $${last.val}T</text>
+      <text x="${pad}" y="${h - 1}" fill="#64748b" font-size="9" font-family="Archivo">${first.year}: ${label(first.val)}</text>
+      <text x="${w - pad}" y="${h - 1}" text-anchor="end" fill="#f1f5f9" font-size="9" font-family="Archivo">${last.year}: ${label(last.val)}</text>
     </svg>
   `;
 }

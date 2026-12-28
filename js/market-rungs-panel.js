@@ -144,7 +144,7 @@ function compareHtml(m, pinned) {
 export function renderRungPanel(m, analogs, view, focus) {
   const pinned = view.compare || [];
   const head = corridorHtml(focus) + rungControlsHtml(view, focus);
-  if (!analogs) return head + `<div class="intel-card mkt-warn"><div class="mkt-summary">Run <code>python tools/build_analogs.py</code> to measure past reactions.</div></div>`;
+  if (!analogs) return head + `<div class="intel-card mkt-warn"><div class="mkt-summary">Couldn’t load past reactions. <button class="retry-data" data-retry="market">Retry</button></div></div>`;
   if (!m.events.length) {
     const why = view.scope === 'corridor' ? 'No disrupted gate on the selected corridor has a past event.' : 'No past events to read. Contest or blockade a gate in War-game gates.';
     return head + `<div class="intel-card"><div class="mkt-summary">${why}</div></div>`;

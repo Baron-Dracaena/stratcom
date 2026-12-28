@@ -8,6 +8,8 @@
 // A hosted copy with no server (GitHub Pages) reads the event file that a scheduled job
 // publishes instead (.github/workflows/live-events.yml). It has no news wire or ships.
 // ============================================================================
+import { recentPoints } from './flashpoints.js?v=5.9.4';
+
 export const LIVE_BUILD = 'live-1';
 
 const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(globalThis.location?.hostname || 'localhost');
@@ -31,7 +33,11 @@ export function ago(tsSeconds) {
 }
 
 async function getJSON(url) {
-  const r = await fetch(url, { cache: 'no-store' });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  let r;
+  try { r = await fetch(url, { cache: 'no-store', signal: controller.signal }); }
+  finally { clearTimeout(timer); }
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
 }
@@ -86,27 +92,33 @@ function chip(label, text, tone, title) {
   return `<span class="kin-coords" title="${esc(title)}" style="color:${col};margin-right:10px;white-space:nowrap;">● ${label} ${esc(text)}</span>`;
 }
 
+export function feedSummary(st, now = Date.now() / 1000) {
+  const g = st.gdelt;
+  const stale = g?.fetched_at && now - g.fetched_at >= EVENTS_MAX_AGE_S;
+  const error = g && (!['ok', 'refreshing'].includes(g.status) || g.error);
+  const age = g?.fetched_at ? ` · ${ago(g.fetched_at)} ago` : '';
+  const text = !g ? 'Checking…' : stale || g.status === 'out of date' ? 'Expired' :
+    error ? 'Update failed' : g.status === 'refreshing' ? 'Refreshing' :
+    !g.fetched_at ? 'Unavailable' : !g.points?.length ? 'No reports' :
+    now - g.fetched_at > 3 * 3600 ? 'Delayed' : 'Updated';
+  const tone = text === 'Updated' || text === 'No reports' ? 'ok' : 'warn';
+  const newsWarn = st.newsFailed || !st.osintAt || now - st.osintAt >= 1800;
+  const news = st.newsFailed ? 'Update failed' : !st.osintAt ? 'No data' : newsWarn ? 'Delayed' : st.noStories ? 'No reports' : 'Updated';
+  return { events: text + age, tone, newsWarn, news: news + (st.osintAt ? ` · ${ago(st.osintAt)} ago` : '') };
+}
+
 function renderStrip(el, st) {
   if (!el) return;
   const a = st.ais || {}, g = st.gdelt || {};
-  if (st.hosted) {                       // no server here: one feed, so one status
-    const ok = g.status === 'ok', late = Date.now() / 1000 - (g.fetched_at || 0) > 3 * 3600;
-    const group = el.closest('.kin-group');         // nothing current to report: hide the status and its divider
-    [group, group?.previousElementSibling].forEach(x => { if (x) x.style.display = ok ? '' : 'none'; });
-    if (!ok) return;
-    el.innerHTML = chip('EVENTS', `${(g.events || 0).toLocaleString()} · ${ago(g.fetched_at)} ago`, late ? 'warn' : 'ok',
-      g.error || 'GDELT event reports from the last 24 h, updated about every 30 minutes. The news wire and ship positions need your own copy of Basilisk');
-    return;
-  }
-  const aisTone = a.status === 'live' ? 'ok' : a.status === 'no_key' || a.status === 'ended' ? 'off' : a.status === 'reconnecting' || a.status === 'starting' ? 'warn' : 'bad';
+  const summary = feedSummary(st);
+  const events = chip('EVENTS', summary.events, summary.tone,
+    g.error || 'GDELT reports from the past day. Public updates are scheduled twice an hour.');
+  if (st.hosted) { el.innerHTML = events; return; }
+  const aisTone = a.status === 'live' ? (a.tracked ? 'ok' : 'warn') : a.status === 'no_key' || a.status === 'ended' ? 'off' : a.status === 'reconnecting' || a.status === 'starting' ? 'warn' : 'bad';
   const aisText = a.status === 'live' ? `${(a.tracked || 0).toLocaleString()} ships` : a.status === 'silent' ? 'no ships' : (a.status || '—').replace('_', ' ');
   el.innerHTML =
-    chip('NEWS', st.osintAt ? ago(st.osintAt) : 'no data',
-         !st.osintAt ? 'bad' : Date.now() / 1000 - st.osintAt < 1800 ? 'ok' : 'warn',
-         st.osintEmpty ? 'The RSS feeds returned nothing on the last poll (offline, or every feed failed)'
-                       : 'RSS wire; auto-refreshes every 10 min (backend caches 10 min)') +
-    chip('GDELT', g.status === 'ok' || g.status === 'refreshing' ? `${(g.events ?? g.count ?? 0).toLocaleString()} ev · ${ago(g.fetched_at)}` : (g.status || '—'),
-         g.status === 'ok' ? 'ok' : g.status === 'refreshing' ? 'warn' : 'bad', g.error || 'GDELT 2.0 event exports: protest, coercion, assault, fight, mass violence; last 24 h, every 15 min') +
+    chip('NEWS', summary.news, summary.newsWarn ? 'warn' : 'ok', 'Last successful RSS update') +
+    events +
     chip('AIS', aisText, aisTone, a.error || (a.status === 'no_key'
       ? 'No aisstream key: set AISSTREAM_API_KEY or put the key in stratcom/aisstream.key, then restart launch.py'
       : 'aisstream.io live positions (terrestrial AIS)'));
@@ -121,6 +133,18 @@ function renderStrip(el, st) {
 export function initLiveFeeds(ctx) {
   const st = { osintAt: null, gdelt: null, ais: null, hosted: false };
   const last = {};
+  let cached = null;
+  const updateReports = () => {
+    if (cached) {
+      const d = checkEventsFile(cached);
+      const points = recentPoints(d.points);
+      if (points.length !== cached.points.length || points.some((p, i) => p.articles.length !== cached.points[i].articles?.length)) {
+        cached = { ...d, points };
+        renderGdelt(ctx.layers.gdelt, cached);
+      }
+    }
+    ctx.onReports(cached?.points || [], st);
+  };
   const due = k => !last[k] || Date.now() - last[k] >= EVERY[k];
 
   async function getEvents() {
@@ -135,17 +159,19 @@ export function initLiveFeeds(ctx) {
   }
 
   const jobs = {
-    osint: async () => {                     // an empty wire is "no data", never a fresh green stamp
+    osint: async force => {                     // an empty wire is "no data", never a fresh green stamp
       if (st.hosted) return;
-      const t = await ctx.syncOsint(false);
-      st.osintAt = t || st.osintAt;
-      st.osintEmpty = !t;
+      const news = await ctx.syncOsint(force);
+      st.osintAt = news?.at || st.osintAt;
+      st.noStories = news?.empty;
+      st.newsFailed = !news?.at;
     },
     gdelt: async () => {
       const d = await getEvents();
+      if (!Array.isArray(d?.points)) throw new Error('Invalid event response');
       st.gdelt = d;
-      renderGdelt(ctx.layers.gdelt, d);
-      ctx.onGdelt?.(d);
+      cached = { ...d, points: recentPoints(checkEventsFile(d).points) };
+      renderGdelt(ctx.layers.gdelt, cached);
       if (d.status === 'refreshing') last.gdelt = Date.now() - EVERY.gdelt + 20e3;   // re-check in 20 s
     },
     ais: async () => {
@@ -159,31 +185,41 @@ export function initLiveFeeds(ctx) {
       const q = `s=${b.getSouth().toFixed(2)}&w=${b.getWest().toFixed(2)}&n=${b.getNorth().toFixed(2)}&e=${b.getEast().toFixed(2)}&limit=3000`;
       const d = await getJSON(`/api/ais/live?${Math.abs(b.getEast() - b.getWest()) >= 360 ? 'limit=3000' : q}`);
       st.ais = d;
-      renderAis(ctx.layers.ais, d);
+      if (d.status === 'live' && d.tracked > 0) renderAis(ctx.layers.ais, d);
+      else ctx.layers.ais.clearLayers();
     },
   };
 
+  const running = new Set();
   async function tick(force = false) {
     if (document.hidden && !force) return;
     for (const [k, fn] of Object.entries(jobs)) {
       if (!force && !due(k)) continue;
+      if (running.has(k)) continue;
+      running.add(k);
       last[k] = Date.now();
-      try { await fn(); } catch (e) {
+      try { await fn(force); } catch (e) {
         const msg = String(e);
-        if (st.hosted) { st[k] = { status: 'unavailable', error: `The published event file could not be read (${msg})` }; continue; }
+        if (k === 'ais') ctx.layers.ais.clearLayers();
+        if (k === 'osint') st.newsFailed = true;
         st[k] = { ...(st[k] || {}), status: /HTTP 404/.test(msg) ? 'old server' : 'error',
                   error: /HTTP 404/.test(msg)
                     ? 'This Basilisk server predates the live feeds (route missing). Close every running launch.py window and start it again.'
                     : msg };
+      } finally {
+        running.delete(k);
+        if (k === 'gdelt' || (k === 'osint' && !st.hosted)) updateReports();
+        if (k === 'ais' && !st.hosted) ctx.onAis(st.ais);
+        renderStrip(ctx.stripEl, st);
       }
     }
-    renderStrip(ctx.stripEl, st);
   }
 
   setInterval(() => tick(), 5e3);
   setInterval(() => renderStrip(ctx.stripEl, st), 15e3);     // keep the "x min ago" ages honest
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
   ctx.map.on('moveend', () => { if (ctx.map.hasLayer(ctx.layers.ais)) { last.ais = 0; } });
-  tick(true);
+  setInterval(() => { if (!document.hidden) updateReports(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { updateReports(); tick(); } });
+  tick();
   return { refresh: () => tick(true), state: st };
 }

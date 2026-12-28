@@ -116,7 +116,7 @@ const TERMS = [
     ['Mode shift', '', 'The sea route still exists but is now dearer than going overland.', 'CORRIDOR CHEMISTRY'],
     ['Waypoint chain', '', 'The ordered list of nodes the active route passes through, with a tag on each non-sea leg (RAIL, ROAD, RIVER, PIPELINE).', 'CORRIDOR CHEMISTRY'],
     ['Handoff', 'also: transshipment', `Cargo changing from one mode to another. Each one adds dwell time: about ${TRANSFER_DAYS.road} days at a road handoff and ${TRANSFER_DAYS.land} days elsewhere.`, 'CORRIDOR CHEMISTRY'],
-    ['Sovereign node', 'BASILISK term', 'A site you add yourself. "Sovereign" here means "yours"; it does not refer to a state.', '+ LIVE FEED'],
+    ['Sovereign node', 'BASILISK term', 'A site you add yourself. "Sovereign" here means "yours"; it does not refer to a state.', '+ IMPORT'],
     ['Sim speed', '1x, 15x, 45x', 'How fast the simulated fleets move. At 1x, one second of real time is three hours of simulated time.', 'bottom bar']
   ] },
   { title: 'SHIPPING & FREIGHT', items: [
@@ -158,8 +158,8 @@ const TERMS = [
     ['AIS', 'Automatic Identification System', 'The radio transponder ships broadcast their position on. The free feed here comes from shore receivers, so coverage thins out at sea, and a ship can switch AIS off or falsify it.', 'LIVE AIS layer'],
     ['MMSI', 'Maritime Mobile Service Identity', 'The nine-digit number that identifies a ship\'s AIS transponder.', 'AIS popup'],
     ['SOG / COG / HDG', 'speed, course, heading', 'Speed over ground, course over ground (direction of travel), and heading (where the bow points).', 'AIS popup'],
-    ['Domepolitical', 'BASILISK term', 'This tool\'s own label for domestic news that bears on your sites: grid, infrastructure, property. It is not a standard term.', '+ LIVE FEED'],
-    ['HLS', '.m3u8', 'A common live-video stream format. A site can carry a link to one.', '+ LIVE FEED']
+    ['Domepolitical', 'BASILISK term', 'This tool\'s own label for domestic news that bears on your sites: grid, infrastructure, property. It is not a standard term.', '+ IMPORT'],
+    ['HLS', '.m3u8', 'A common live-video stream format. A site can carry a link to one.', '+ IMPORT']
   ] },
   { title: 'ECONOMY & ALLIANCES', items: [
     ['Nominal GDP', '', 'Economic output at market exchange rates. Best for comparing financial weight.', 'NATION DOSSIER'],
@@ -228,9 +228,9 @@ function dataHtml() {
         <tr><td>Nation macro figures</td><td>World Bank Open Data; hand-entered where the Bank has none</td><td>Latest reported year, tagged per figure (${DATA_VINTAGE.nations} where tagged "est.")</td></tr>
         <tr><td>Chokepoint flows</td><td>${DATA_VINTAGE.chokepointFlows}</td><td>Static</td></tr>
         <tr><td>Flashpoints and gate baseline</td><td>${DATA_VINTAGE.conflicts}</td><td>Static until edited</td></tr>
-        <tr><td>News dispatches</td><td>Public RSS feeds (headline and link only)</td><td>Every 10 minutes</td></tr>
-        <tr><td>GDELT events</td><td>GDELT 2.0 event exports</td><td>Every 15 minutes, last 24 hours</td></tr>
-        <tr><td>Live ship positions</td><td>aisstream.io (shore-based AIS receivers)</td><td>About every 30 seconds, with a free key</td></tr>
+        <tr><td>News dispatches</td><td>Public RSS feeds (headline and link only)</td><td>Private server only · checks every 10 minutes</td></tr>
+        <tr><td>GDELT events</td><td>GDELT 2.0 event exports</td><td>Past 24 hours · public updates scheduled every 30 minutes, browser checks every 15 minutes</td></tr>
+        <tr><td>Live ship positions</td><td>aisstream.io (shore-based AIS receivers)</td><td>Private server with AIS configured · about every 30 seconds</td></tr>
         <tr><td>Sea lanes</td><td>Derived with searoute from Eurostat MARNET</td><td>Static</td></tr>
         <tr><td>Vessel fuel burn</td><td>${DATA_VINTAGE.vesselBurn}</td><td>Static</td></tr>
         <tr><td>Basemaps</td><td>OpenStreetMap; Esri imagery</td><td>Provider-maintained</td></tr>

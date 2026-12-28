@@ -11,8 +11,8 @@
 const VIOLENT = new Set(['FIGHT', 'MASS VIOLENCE', 'ASSAULT']);
 export const NEW_MIN_OUTLETS = 3;        // a place outside every known theatre needs this many outlets
 export const NEW_MIN_MENTIONS = 40;      // ...and this many mentions, so one odd geocode can't make a flashpoint
-export const HEADLINE_MAX_AGE_S = 72 * 3600;
-export const EVENT_MAX_AGE_S = 25 * 3600;     // a feed that stops must empty the list, not freeze it
+export const HEADLINE_MAX_AGE_S = 24 * 3600;
+export const EVENT_MAX_AGE_S = 24 * 3600;     // a feed that stops must empty the list, not freeze it
 const MERGE_KM = 260;
 /** How far around a theatre's centre a report still belongs to it, where that is wider than its map circle. */
 const WATCH_KM = { ukr_blk: 1000, hormuz_gulf: 700, sahel_belt: 800 };
@@ -72,18 +72,38 @@ export function headlineFromUrl(url) {
 /** "Narail, Bangladesh (general), Bangladesh" -> "Narail, Bangladesh" */
 const placeName = n => { const p = (n || '').split(',').map(x => x.trim()); return p.length > 1 && p[0] !== p[p.length - 1] ? `${p[0]}, ${p[p.length - 1]}` : p[0]; };
 
-function digest(points) {
+// Apply the same rolling window to map points and their individual source links.
+export function recentPoints(points, nowS = Date.now() / 1000) {
+  const recent = t => t > nowS - EVENT_MAX_AGE_S && t <= nowS;
+  return (points || []).flatMap(p => {
+    const articles = (p.articles || []).filter(a => recent(titleToS(a.title)));
+    return (p.last ? recent(stampToS(p.last)) : articles.length) ? [{ ...p, articles }] : [];
+  });
+}
+
+function digest(points, theatre, review) {
   const outlets = new Set(), links = [];
   let mentions = 0, events = 0, last = 0;
   points.forEach(p => {
-    mentions += p.mentions || 0;
-    events += p.count || 0;
+    let accepted = 0;
     (p.articles || []).forEach(a => {
       const host = (a.title || '').split(' ')[0], t = titleToS(a.title);
+      const headline = headlineFromUrl(a.url);
+      const item = { url: a.url, host, t, headline, place: placeName(p.name) };
+      // Never reassign an event based on URL text alone. Keep possible conflicts for review.
+      if (theatre && THEATRE_WORDS[theatre.id] && !THEATRE_WORDS[theatre.id].test(headline)
+          && Object.values(THEATRE_WORDS).some(words => words.test(headline))) {
+        review.push(item);
+        return;
+      }
+      accepted++;
       outlets.add(host);
-      links.push({ url: a.url, host, t, headline: headlineFromUrl(a.url) });
+      links.push(item);
     });
-    last = Math.max(last, stampToS(p.last), ...(p.articles || []).map(a => titleToS(a.title)));
+    if (!accepted) return;
+    mentions += p.mentions || 0;
+    events += p.count || 0;
+    last = Math.max(last, ...links.map(l => l.t));
   });
   links.forEach(l => { l.violent = VIOLENCE.test(l.headline); });
   links.sort((a, b) => (b.violent - a.violent) || (!!b.headline - !!a.headline) || b.t - a.t);
@@ -100,15 +120,16 @@ function digest(points) {
  * -> { active: [...], quiet: [...theatres] }, active sorted by newest report, then mentions
  */
 export function buildFlashpoints(theatres, points, news, nowS = Date.now() / 1000) {
-  const pts = (points || []).filter(p => VIOLENT.has(p.label) && !(p.last && nowS - stampToS(p.last) > EVENT_MAX_AGE_S));
-  const fresh = (news || []).filter(n => n.published && nowS - n.published < HEADLINE_MAX_AGE_S);
+  const pts = recentPoints(points, nowS).filter(p => VIOLENT.has(p.label));
+  const fresh = (news || []).filter(n => n.published && n.published <= nowS && nowS - n.published < HEADLINE_MAX_AGE_S);
+  const review = [];
   const used = new Set(), active = [], quiet = [];
 
   theatres.forEach(t => {
     const near = pts.filter(p => !used.has(p) && km(t.lat, t.lng, p.lat, p.lng) <= (WATCH_KM[t.id] || t.radiusKm));
     const heads = THEATRE_WORDS[t.id] ? fresh.filter(n => THEATRE_WORDS[t.id].test(n.title) && VIOLENCE.test(n.title)) : [];
     near.forEach(p => used.add(p));
-    const d = digest(near);
+    const d = digest(near, t, review);
     if (!d.violent && !heads.length) { quiet.push(t); return; }
     active.push({ id: t.id, name: t.name, lat: t.lat, lng: t.lng, theatre: t, isNew: false, ...d, heads,
                   last: Math.max(d.last, ...heads.map(h => h.published)) });
@@ -127,5 +148,5 @@ export function buildFlashpoints(theatres, points, news, nowS = Date.now() / 100
   }
   const hour = f => Math.floor((nowS - f.last) / 7200);           // two-hour bands, so one stray link doesn't reorder the list
   active.sort((a, b) => hour(a) - hour(b) || b.mentions - a.mentions || b.heads.length - a.heads.length);
-  return { active, quiet };
+  return { active, quiet, review };
 }

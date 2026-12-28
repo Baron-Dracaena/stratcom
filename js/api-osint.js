@@ -4,13 +4,15 @@
 export const MODULE_BUILD = '4.3.0';
 
 export async function fetchLiveOsintEvents(force = false) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
   try {
-    const res = await fetch(`/api/osint/live${force ? '?force=true' : ''}`);
+    const res = await fetch(`/api/osint/live${force ? '?force=true' : ''}`, { signal: controller.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
   } catch (_) {
-    return { cached: false, count: 0, events: [] };
-  }
+    return { failed: true, cached: false, count: 0, events: [] };
+  } finally { clearTimeout(timeout); }
 }
 
 export async function fetchPersistedGates() {

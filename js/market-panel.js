@@ -147,8 +147,8 @@ function quietHtml(quiet, analogs) {
       <div class="mkt-flow">${e(q.gate.dailyFlow)}</div>
       <div class="mkt-exposes">${e(exposes)}</div></li>`;
   }).join('');
-  return `<div class="intel-card mkt-quiet"><div class="card-title">No historical analog</div>
-    <div class="mkt-summary">These gates are disrupted in the sim, but there's no measured past event for the gate or its region.</div>
+  return `<div class="intel-card mkt-quiet"><div class="card-title">${analogs ? 'No historical analog' : 'Scenario exposure'}</div>
+    <div class="mkt-summary">${analogs ? "These gates are disrupted in the sim, but there's no measured past event for the gate or its region." : "Exposure reflects the scenario only. Historical comparisons are unavailable."}</div>
     <ul class="mkt-quiet-list">${items}</ul></div>`;
 }
 
@@ -162,8 +162,8 @@ function referenceHtml(reference) {
 
 function statusHtml(analogs, pending) {
   if (!analogs) {
-    return `<div class="intel-card mkt-warn"><div class="card-title">Analogs not built yet</div>
-      <div class="mkt-summary">Run <code>python tools/build_analogs.py</code> to measure past reactions. Exposure is shown below meanwhile.</div></div>`;
+    return `<div class="intel-card mkt-warn"><div class="card-title">Historical data unavailable</div>
+      <div class="mkt-summary">Couldn’t load past reactions. <button class="retry-data" data-retry="market">Retry</button></div></div>`;
   }
   const s = analogs.sources || {};
   const alp = (analogs.series || []).some(x => x.withheld) ? `Equities, ETFs and VIX: ${WITHHELD_NOTE}`
