@@ -1,4 +1,4 @@
-import { StratcomGlobe3D } from './globe-3d.js?v=4.6.5';
+import { StratcomGlobe3D } from './globe-3d.js?v=5.7.1';
 // ============================================================================
 // LAYER 4B: MAIN APPLICATION CONTROLLER, KEYLESS BASEMAPS, 3D GLOBE & KINEMATICS (v4.4)
 // ============================================================================
@@ -1320,12 +1320,32 @@ function updatePhoneMenuLabels() {
   set('btnPhoneLayers', `Layers ${on}/${chips.length} ▾`);
   set('btnPhoneSim', sp ? (sp.dataset.speed === '0' ? 'SIM PAUSED' : `SIM ${sp.textContent.trim()}`) : 'SIM');
 }
+/* Page zoom (the browser's own magnifier) is separate from map zoom. At normal size the map
+   and globe own the pinch, so a stray one doesn't enlarge the page. But the page can still end
+   up magnified (iOS does it for small text fields and double taps), and then every pinch must
+   belong to the browser, or there is no way back out. css/hud.css and js/globe-3d.js and
+   js/flow.js read the page-zoomed class. */
+function initPageZoomGuard() {
+  const vv = window.visualViewport;
+  if (!vv) return;                               /* can't tell: never block the browser's zoom */
+  const isZoomed = () => vv.scale > 1.02;
+  let zoomed = false, release = false;
+  const sync = () => {
+    if (isZoomed() === zoomed) return;
+    zoomed = !zoomed;
+    document.body.classList.toggle('page-zoomed', zoomed);
+    ['dragging', 'touchZoom', 'doubleClickZoom'].forEach(k => map[k] && map[k][zoomed ? 'disable' : 'enable']());
+  };
+  vv.addEventListener('resize', sync);
+  window.addEventListener('pageshow', sync);
+  sync();
+  document.addEventListener('gesturestart', e => { release = isZoomed(); if (!release) e.preventDefault(); }, { passive: false });
+  ['gesturechange', 'gestureend'].forEach(t =>
+    document.addEventListener(t, e => { if (!release) e.preventDefault(); }, { passive: false }));
+}
 function initPhoneMenus() {
   if (!PHONE) return;
-  /* iOS ignores maximum-scale, so a pinch that misses the map zooms the whole
-     page. The map and globe handle their own pinch; the page never zooms. */
-  ['gesturestart', 'gesturechange', 'gestureend'].forEach(t =>
-    document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+  initPageZoomGuard();
   const menus = { btnPhoneTheatre: 'menu-theatre', btnPhoneLayers: 'menu-layers', btnPhoneSim: 'menu-sim' };
   Object.entries(menus).forEach(([id, cls]) => {
     const b = document.getElementById(id); if (!b) return;

@@ -804,7 +804,11 @@ body.hud-hidden .blade-right { transform: translateX(110%); opacity: 0; pointer-
   .leaflet-bottom.leaflet-right { bottom: 60px !important; }
   html, body { overscroll-behavior: none; }
   .sheet-content .blade-body { display: block; padding: 0; max-height: none; overflow: visible; }
-  .sheet-content select, .sheet-content .search-input { font-size: 16px; }
+  /* iOS magnifies the whole page when a field with text under 16px is tapped */
+  .sheet-content select, body .kin-select, body .search-input, .legend-head .search-input { font-size: 16px; }
+  .kin-select { max-width: 100%; }
+  /* page magnified: hand every touch to the browser so a pinch can always bring it back */
+  body.page-zoomed, body.page-zoomed * { touch-action: auto !important; }
 
   .mobile-dock {
     display: grid;

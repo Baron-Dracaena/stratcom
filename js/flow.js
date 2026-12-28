@@ -243,6 +243,9 @@ function phoneCard() {
   ctx.map.on('click', () => card.close());
 }
 
+/** Two fingers, or a magnified page: the browser's gesture, never a panel drag. */
+const browserGesture = e => (e.touches && e.touches.length > 1) || document.body.classList.contains('page-zoomed');
+
 /** Drag `handle` (or `scroller` when it is at its top) downwards to slide `el` away. */
 function swipeToClose(el, handle, scroller, onClose) {
   let y0 = null, dy = 0, t0 = 0, armed = false;
@@ -252,6 +255,7 @@ function swipeToClose(el, handle, scroller, onClose) {
     armed = e.currentTarget === handle || (scroller && scroller.scrollTop <= 0);
   };
   const move = e => {
+    if (browserGesture(e)) { armed = false; el.style.transform = ''; return; }
     if (y0 == null || !armed) return;
     const t = e.touches ? e.touches[0] : e;
     dy = t.clientY - y0;
@@ -290,6 +294,7 @@ function sheetGestures() {
     h0 = sheet.getBoundingClientRect().height;
   }, { passive: true });
   content.addEventListener('touchmove', e => {
+    if (browserGesture(e)) { if (mode !== 'drag') y0 = null; return; }
     if (y0 == null) return;
     dy = e.touches[0].clientY - y0;
     if (!mode) {

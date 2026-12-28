@@ -822,9 +822,11 @@ export class StratcomGlobe3D {
      handled exactly once, here. */
   initTouch(dom) {
     dom.style.touchAction = 'none';
+    const pageZoomed = () => document.body.classList.contains('page-zoomed');   /* the browser owns touches until the page is back to normal size */
     let mode = null, last = null, pinch0 = 0, alt0 = 0, moved = 0, t0 = 0;
     const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     dom.addEventListener('touchstart', e => {
+      if (pageZoomed()) { mode = null; return; }
       e.preventDefault();
       this.touchInteract();
       if (e.touches.length === 1) {
@@ -836,6 +838,7 @@ export class StratcomGlobe3D {
       }
     }, { passive: false });
     dom.addEventListener('touchmove', e => {
+      if (pageZoomed()) { mode = null; return; }
       e.preventDefault();
       if (mode === 'rotate' && e.touches.length === 1) {
         const t = e.touches[0], dx = t.clientX - last.x, dy = t.clientY - last.y;
@@ -852,6 +855,7 @@ export class StratcomGlobe3D {
       }
     }, { passive: false });
     dom.addEventListener('touchend', e => {
+      if (pageZoomed()) { mode = null; return; }
       e.preventDefault();
       if (mode === 'rotate' && moved < 8 && performance.now() - t0 < 400) {
         const t = e.changedTouches[0];
