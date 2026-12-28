@@ -55,3 +55,12 @@ test('small GDP values survive plotting and sparse data is distinguished from fa
   data = data.slice(0,1);
   assert.equal((await fetchWorldBankTelemetry('GMB',true)).unavailable, 'insufficient');
 });
+
+import { fmt } from '../js/nation-macro.js';
+test('small dollar amounts retain units and match the GDP chart', () => {
+  assert.equal(fmt.trillions(0.00259), '$2.59B');
+  assert.equal(fmt.billions(0.015), '$15M');
+  assert.equal(fmt.billions(null), '—');
+  const svg = buildSparklineSVG([{year:'2024',val:0.00057},{year:'2025',val:0.00259}], '#fff');
+  assert.ok(svg.includes('$570M') && svg.includes('$2.59B'));
+});

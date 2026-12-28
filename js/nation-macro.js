@@ -57,9 +57,11 @@ export async function loadNationMacro(NATIONS) {
 // 3. DISPLAY FORMATTERS
 // ----------------------------------------------------------------------------
 export const fmt = {
-  // Small economies read in billions: $2.6B, not $0.00T
-  trillions: v => (v == null ? '—' : v >= 0.1 ? `$${v.toFixed(2)}T` : `$${(v * 1000).toFixed(v < 0.01 ? 1 : 0)}B`),
-  billions: v => (v == null ? '—' : `$${v >= 100 ? Math.round(v) : v.toFixed(1)}B`),
+  // Use smaller units for values that would disappear in the larger unit.
+  trillions: v => (v == null ? '—' : v >= 1 ? `$${v.toFixed(2)}T` :
+    v >= 0.001 ? `$${+(v * 1000).toPrecision(3)}B` : `$${+(v * 1e6).toPrecision(3)}M`),
+  billions: v => (v == null ? '—' : v > 0 && v < 1 ? `$${+(v * 1000).toPrecision(3)}M` :
+    `$${v >= 100 ? Math.round(v) : v.toFixed(1)}B`),
   pct: v => (v == null ? '—' : `${v > 0 ? '+' : ''}${v.toFixed(1)}%`),
   people: v => (v == null ? '—' : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : `${Math.round(v / 1e3)}K`),
   millions: v => (v == null ? '—' : v >= 10 ? `${v.toFixed(1)}M` : `${v.toFixed(2)}M`)

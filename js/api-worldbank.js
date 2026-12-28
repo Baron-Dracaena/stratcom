@@ -5,6 +5,8 @@
 // ----------------------------------------------------------------------------
 // 1. CACHE, INDICATORS & COVERAGE GAPS
 // ----------------------------------------------------------------------------
+import { fmt } from './nation-macro.js?v=5.9.5';
+
 export const MODULE_BUILD = '4.3.0';
 const wbCache = new Map();
 
@@ -43,7 +45,7 @@ export async function fetchWorldBankTelemetry(iso3, retry = false) {
 
     if (rows.length >= 3) {
       const lastYear = rows[rows.length - 1].year;
-      const payload = { source: `WORLD BANK (REPORTED, TO ${lastYear})`, series: rows, lastYear };
+      const payload = { source: `WORLD BANK (REPORTED, TO ${lastYear})`, series: rows, lastYear, fetched: new Date().toISOString().slice(0, 10) };
       wbCache.set(iso3, payload);
       return payload;
     }
@@ -73,8 +75,7 @@ export function buildSparklineSVG(series, strokeColor = '#38bdf8') {
   const minV = Math.min(...vals);
   const maxV = Math.max(...vals);
   const span = maxV - minV || 1;
-  const [scale, unit] = maxV >= 1 ? [1, 'T'] : maxV >= 0.001 ? [1000, 'B'] : [1e6, 'M'];
-  const label = val => '$' + +(val * scale).toPrecision(3) + unit;
+  const label = fmt.trillions;
 
   const pts = series.map((d, i) => {
     const x = pad + (i / (series.length - 1)) * (w - pad * 2);

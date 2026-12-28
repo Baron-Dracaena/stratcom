@@ -10,12 +10,12 @@ import {
 } from '../data/intel-store.js';
 import { splitAntimeridian, bearingDeg, computeShortestRoute, haversineNM, edgeGeometry, registerSovereignSiteInMesh } from './math-geodesic.js';
 import { evaluateCorridorChemistry } from './chemistry-engine.js';
-import { fetchWorldBankTelemetry, buildSparklineSVG } from './api-worldbank.js?v=5.9.4';
+import { fetchWorldBankTelemetry, buildSparklineSVG } from './api-worldbank.js?v=5.9.5';
 import {
   fetchLiveOsintEvents, fetchPersistedGates, persistGateState, resetPersistedGates,
   fetchSovereignSites, saveSovereignSite, subscribeCustomRssFeed
 } from './api-osint.js?v=5.9.4';
-import { loadNationMacro, fmt } from './nation-macro.js';
+import { loadNationMacro, fmt } from './nation-macro.js?v=5.9.5';
 import { initLiveFeeds, ago, feedSummary } from './live-layers.js?v=5.9.4';
 import { buildFlashpoints } from './flashpoints.js?v=5.9.4';
 import { liveGate, incidentHeadlines } from './live-gates.js?v=5.9.3';
@@ -29,9 +29,9 @@ import { renderRungPanel, viewToggleHtml, MAX_PINS } from './market-rungs-panel.
 import * as M_STORE from '../data/intel-store.js';
 import * as M_GEO from './math-geodesic.js';
 import * as M_CHEM from './chemistry-engine.js';
-import * as M_WB from './api-worldbank.js?v=5.9.4';
+import * as M_WB from './api-worldbank.js?v=5.9.5';
 import * as M_OSINT from './api-osint.js?v=5.9.4';
-import * as M_MACRO from './nation-macro.js';
+import * as M_MACRO from './nation-macro.js?v=5.9.5';
 
 const APP_BUILD = '4.3.0';
 let macroStatus = { loaded: false, generated: null, covered: 0 };
@@ -967,8 +967,12 @@ async function renderDossier(retry = false) {
     if (wb.unavailable) {
       return `<div class="helper-copy prov-warn" style="margin:6px 0 0;">${wb.unavailable === 'insufficient' ? 'Fewer than three annual GDP values available.' : 'Couldn’t load the World Bank series. ' + retryData('series')}</div>`;
     }
+    const savedYear = n.prov?.gdpNominal?.match(/^WB (\d{4})$/)?.[1];
+    const row = wb.series.find(d => String(d.year) === savedYear);
+    const revised = row && fmt.trillions(row.val) !== fmt.trillions(n.gdpNominal);
     return buildSparklineSVG(wb.series, '#ECE6D8') +
-      `<div class="prov-tag" style="margin:4px 0 0;">Reported series to ${wb.lastYear}.</div>`;
+      `<div class="prov-tag" style="margin:4px 0 0;">World Bank API · fetched ${wb.fetched} UTC</div>` +
+      (revised ? `<div class="helper-copy prov-warn">The API reports ${fmt.trillions(row.val)} for ${savedYear}. The model uses the saved figure of ${fmt.trillions(n.gdpNominal)}.</div>` : '');
   };
 
   const prov = f => {
@@ -978,7 +982,7 @@ async function renderDossier(retry = false) {
   };
   const ports = n.ports.map(p => `${escapeHtml(GRAPH_NODES[p.id].name)}${p.penaltyNM ? ' <span class="prov-tag">(secondary)</span>' : ''}`).join(' • ');
   const macroLine = macroStatus.loaded
-    ? `World Bank data built ${macroStatus.generated}`
+    ? `Model snapshot · World Bank data compiled ${macroStatus.generated}`
     : `Country data unavailable. ${retryData('macro')}`;
 
   const renderCard = (wb) => `
@@ -1022,7 +1026,7 @@ async function renderDossier(retry = false) {
 
     <div class="intel-card" style="margin-bottom:10px;">
       <div class="card-head">
-        <span class="kpi-label">Multi-year GDP trajectory</span>
+        <span class="kpi-label">Nominal GDP history</span>
         <span style="font-family:var(--font-mono);font-size:9px;color:#4FB07C;">${wb && wb.source ? wb.source : ''}</span>
       </div>
       ${trajectorySlot(wb)}
