@@ -36,9 +36,9 @@ export function viewToggleHtml(view) {
 
 function rungControlsHtml(view, focus) {
   const noCorridor = !focus || !focus.gates.length;
-  return `<div class="mkt-controls">
+  return `<div class="mkt-controls mkt-filters">
     <span class="mkt-seg-group" title="Trading days after the event">${[1, 5, 20].map(w => btn('window', w, `+${w}d`, view.window === w)).join('')}</span>
-    <span class="mkt-seg-group">${btn('scope', 'all', 'All disrupted gates', view.scope !== 'corridor')}${btn('scope', 'corridor', 'This corridor only', view.scope === 'corridor', noCorridor ? ' disabled title="No disrupted gate on the selected corridor"' : '')}</span>
+    <span class="mkt-seg-group mkt-scope">${btn('scope', 'all', 'All disrupted gates', view.scope !== 'corridor')}${btn('scope', 'corridor', 'This corridor only', view.scope === 'corridor', noCorridor ? ' disabled title="No disrupted gate on the selected corridor"' : '')}</span>
     <span class="mkt-seg-group">${btn('related', view.related ? 'off' : 'on', view.related ? 'Analogs + related' : 'True analogs only', true)}</span>
   </div>`;
 }
@@ -55,27 +55,43 @@ function corridorHtml(focus) {
   }
   const costs = `${focus.deltaDays > 0 ? '+' : ''}${e(focus.deltaDays.toFixed(1))} days · ${focus.deltaFreightPerTonneUSD >= 0 ? '+' : MINUS}$${e(Math.abs(focus.deltaFreightPerTonneUSD).toFixed(2))}/t freight · war-risk ${e(String(focus.warRiskBps))} bps`;
   const gates = focus.gates.length
-    ? `Disrupted gates on this route: ${e((focus.gateNames || focus.gates).join(', '))}.`
+    ? `Disrupted gates: ${e((focus.gateNames || focus.gates).join(', '))}.`
     : 'This corridor crosses no disrupted gate.';
   return `<div class="intel-card mkt-corridor"><div class="card-title">Corridor effect · ${route}</div>
-    <div class="mkt-corridor-costs">${costs}</div><div class="mkt-summary">${gates} The rungs below show how each part of the trade reacted in past events.</div></div>`;
+    <div class="mkt-corridor-costs">${costs}</div><div class="mkt-summary">${gates}</div></div>`;
 }
 
 // ----------------------------------------------------------------------------
 // 4. ONE SERIES: a dot per event on its own scale
 // ----------------------------------------------------------------------------
-const W = 124, H = 16, PAD = 5;
+const STRIP_WIDTH = 316;
+const DOT_STEP = 9;
+const EDGE = 6;
 
 function stripSvg(s) {
-  const m = Math.max(Math.abs(s.min ?? 0), Math.abs(s.max ?? 0)) || 1;
-  const x = v => (W / 2 + (v / m) * (W / 2 - PAD)).toFixed(1);
-  const dots = s.points.map(p => {
+  const extent = Math.max(Math.abs(s.min), Math.abs(s.max)) || 1;
+  const center = STRIP_WIDTH / 2;
+  const rowEnds = [];
+  // Keep each event's horizontal value. Fill the closest available row
+  // to the baseline, alternating above and below for coincident moves.
+  const placed = [...s.points].sort((a, b) => a.value - b.value).map(point => {
+    const x = center + point.value / extent * (center - EDGE);
+    let row = 0;
+    while (row < rowEnds.length && x - rowEnds[row] < DOT_STEP) row++;
+    rowEnds[row] = x;
+    const offset = row % 2 ? -(row + 1) / 2 : row / 2;
+    return { point, x, offset };
+  });
+  const baseline = EDGE + Math.floor(rowEnds.length / 2) * DOT_STEP;
+  const height = 2 * EDGE + (rowEnds.length - 1) * DOT_STEP;
+  const dots = placed.map(({ point: p, x, offset }) => {
     const cls = `mkt-dot mkt-dot-${p.notable ? 'notable' : 'normal'} mkt-dot-${p.match}`;
     const tip = `${p.label} (${p.t0}): ${fmt(p.value, s.unit)}${p.notable ? ', beyond normal range' : ''}`;
-    return `<circle class="${cls}" cx="${x(p.value)}" cy="${H / 2}" r="3.3"><title>${e(tip)}</title></circle>`;
+    return `<circle class="${cls}" cx="${x.toFixed(2)}" cy="${baseline + offset * DOT_STEP}" r="3.3"><title>${e(tip)}</title></circle>`;
   }).join('');
-  return `<svg class="mkt-strip" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${e(`${s.label}: ${s.n} events`)}">
-    <line class="mkt-zero" x1="${W / 2}" y1="1" x2="${W / 2}" y2="${H - 1}"/>${dots}</svg>`;
+  return `<svg class="mkt-strip" viewBox="0 0 ${STRIP_WIDTH} ${height}" role="img" aria-label="${e(`${s.label}: ${s.n} events`)}">
+    <line class="mkt-baseline" x1="0" y1="${baseline}" x2="${STRIP_WIDTH}" y2="${baseline}"/>
+    <line class="mkt-zero" x1="${center}" y1="0" x2="${center}" y2="${height}"/>${dots}</svg>`;
 }
 
 function seriesRowHtml(s, pinned) {
@@ -92,7 +108,7 @@ function seriesRowHtml(s, pinned) {
     <th class="mkt-series">${e(s.label)}${s.proxy ? ' <span class="mkt-proxy">proxy</span>' : ''}</th>
     <td class="mkt-strip-cell">${s.n ? stripSvg(s) : ''}<div class="mkt-range">${e(range)}</div></td>
     <td class="mkt-count">${s.n ? `up in ${s.up} of ${s.n}` : '—'}</td>
-    <td><button type="button" class="mkt-pin${on ? ' active' : ''}" data-mkt-pin="${e(s.id)}" aria-pressed="${on}"${full ? ' disabled' : ''} title="${on ? 'Unpin' : full ? `Up to ${MAX_PINS} pins` : 'Pin to compare'}">${on ? '−' : '+'}</button></td>
+    <td class="mkt-action"><button type="button" aria-label="${on ? 'Unpin' : 'Pin'} ${e(s.label)}" class="mkt-pin${on ? ' active' : ''}" data-mkt-pin="${e(s.id)}" aria-pressed="${on}"${full ? ' disabled' : ''} title="${on ? 'Unpin' : full ? `Up to ${MAX_PINS} pins` : 'Pin to compare'}">${on ? '−' : '+'}</button></td>
   </tr>`;
 }
 
@@ -134,8 +150,11 @@ export function renderRungPanel(m, analogs, view, focus) {
     return head + `<div class="intel-card"><div class="mkt-summary">${why}</div></div>`;
   }
   const analogN = m.events.filter(x => x.match === 'analog').length;
-  const legend = `<details class="mkt-related mkt-legend"><summary>${m.events.length} past events counted (${analogN} true analogs, ${m.events.length - analogN} related). Each dot is one event.</summary>
+  const legend = `<details class="mkt-related mkt-legend"><summary>
+    <b>${m.events.length} past event${m.events.length === 1 ? '' : 's'}</b>
+    <span>${analogN} true analog${analogN === 1 ? '' : 's'} · ${m.events.length - analogN} related</span>
+  </summary>
     <ul class="mkt-quiet-list">${m.events.map(x => `<li><span class="mkt-key mkt-dot-${e(x.match)}"></span>${e(x.label)} <span class="mkt-t0">${e(x.t0)} · ${x.match === 'analog' ? 'true analog' : 'related'}</span></li>`).join('')}</ul></details>`;
   return head + compareHtml(m, pinned) + legend + m.rungs.map(r => rungHtml(r, pinned)).join('')
-    + `<div class="mkt-foot">${e(FOOTER)} Solid dot = beyond the normal range. Hover a dot for the event.</div>`;
+    + `<div class="mkt-foot">${e(FOOTER)} Each dot represents one event. A solid dot marks a move beyond the normal range. The center line marks zero.</div>`;
 }

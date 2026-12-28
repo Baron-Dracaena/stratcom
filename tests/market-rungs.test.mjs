@@ -101,7 +101,7 @@ const view = { mode: 'rung', window: 5, scope: 'all', related: true, compare: ['
 
 test('panel draws a dot per event, solid for notable, and the up count', () => {
   const html = renderRungPanel(evaluateRungs(impact, analogs, { window: 5 }), analogs, view, null);
-  const strip = html.slice(html.lastIndexOf('Demo fleet'));
+  const strip = html.slice(html.lastIndexOf('<tr>', html.lastIndexOf('Demo fleet')));
   assert.equal((strip.slice(0, strip.indexOf('</tr>')).match(/<circle/g) || []).length, 3);
   assert.match(html, /class="mkt-dot mkt-dot-notable/);
   assert.match(html, /up in 2 of 3/);
@@ -154,4 +154,17 @@ test('no watchlist, or an empty one, leaves the analogs as they are', () => {
   assert.equal(mergeWatchlist(analogs, null), analogs);
   assert.equal(mergeWatchlist(analogs, { series: [], results: {} }), analogs);
   assert.equal(mergeWatchlist(null, { series: [{ id: 'x' }] }), null);
+});
+
+test('coincident event moves retain their x value and occupy separate rows', () => {
+  const model = evaluateRungs(impact, analogs, { window: 5 });
+  const series = model.rungs[0].series[0];
+  series.min = series.max = 0;
+  series.points.forEach(point => { point.value = 0; });
+  const html = renderRungPanel(model, analogs, view, null);
+  const strip = html.match(/<svg class="mkt-strip"[\s\S]+?<\/svg>/)[0];
+  const dots = [...strip.matchAll(/cx="([^"]+)" cy="([^"]+)"/g)];
+  assert.equal(dots.length, series.n);
+  assert.equal(new Set(dots.map(dot => dot[1])).size, 1);
+  assert.equal(new Set(dots.map(dot => dot[2])).size, series.n);
 });

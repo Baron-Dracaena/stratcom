@@ -23,7 +23,7 @@ import { evaluateMarketImpact } from './market-engine.js?v=4.7.2';
 import { renderMarketPanel } from './market-panel.js?v=4.7.2';
 import { MARKET_EXPOSURE } from '../data/market-exposure.js?v=4.7.2';
 import { evaluateRungs, corridorFocus, mergeWatchlist } from './market-rungs.js?v=4.7.2';
-import { renderRungPanel, viewToggleHtml, MAX_PINS } from './market-rungs-panel.js?v=4.7.2';
+import { renderRungPanel, viewToggleHtml, MAX_PINS } from './market-rungs-panel.js?v=4.7.3';
 
 import * as M_STORE from '../data/intel-store.js';
 import * as M_GEO from './math-geodesic.js';
