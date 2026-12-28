@@ -102,12 +102,12 @@
       <div class="section-banner">
         <span>Maritime chokepoints</span>
         <span class="banner-actions">
-          <button class="btn-reset btn-live" id="btnLiveGates" title="Restore real-world gate states (curated baseline), escalating any open gate the live RSS/GDELT feeds flag as contested">LIVE</button>
+          <button class="btn-reset btn-live" id="btnLiveGates" title="Follow the data: gates move with ship counts and news. Drops your scenario">LIVE</button>
           <button class="btn-reset btn-dice" id="btnRandomGates" title="Randomize every gate (weighted: mostly open, some contested, a few blockaded)">Randomize</button>
           <button class="btn-reset" id="btnResetGates" title="Set every gate to OPEN (peacetime counterfactual)">All open</button>
         </span>
       </div>
-      <p class="helper-copy">Change a gate to model its effect on shipping routes and risk. Choose <b>Live</b> to restore the current baseline.</p>
+      <p class="helper-copy">Change a gate to model its effect on shipping routes and risk. Choose <b>Live</b> to follow current data.</p>
       <div class="random-note" id="gateRandomNote" hidden></div>
       <div id="chokepointList" class="stack-list"></div>
     </div>
@@ -115,7 +115,7 @@
     <!-- Subview B: Active Military Flashpoints + Live OSINT / Domepolitical / Sovereign Feeds -->
     <div class="blade-body" id="view-conflicts">
       <div class="section-banner">
-        <span>Active kinetic &amp; live feeds</span>
+        <span>Flashpoints</span>
         <span class="banner-actions">
           <button class="btn-reset btn-dice" id="btnAddFeedInline" title="Add Live RSS Feed, Domepolitical Alert, Camera Stream or Sovereign Property">+ Upload / node</button>
           <button class="btn-reset" id="btnForceSyncOsint" title="Force refresh live RSS & GDELT OSINT feeds">↻ Sync</button>
@@ -378,7 +378,7 @@
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
   <script type="module" src="./js/ux.js?v=5.0.0"></script>
   <script type="module" src="./js/flow.js?v=5.7.1"></script>
-  <script type="module" src="./js/main.js?v=5.7.1"></script>
+  <script type="module" src="./js/main.js?v=5.8.0"></script>
   <script type="module" src="./js/legend.js?v=4.6.6"></script>
 </body>
 </html>

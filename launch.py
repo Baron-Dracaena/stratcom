@@ -16,6 +16,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Dict, List, Literal, Optional
 
@@ -55,7 +58,13 @@ THEATER_LEXICON = [
         "gate": "hormuz",
         "lat": 26.4, "lng": 56.3,
         "keywords": ["hormuz", "persian gulf", "irgc", "gulf of oman", "tanker seized", "tanker seizure",
-                     "iranian navy", "fujairah", "bandar abbas"]
+                     "iranian navy", "fujairah", "bandar abbas", "iran", "iranian", "tehran", "revolutionary guard"]
+    },
+    {
+        "theater": "Cuba & Florida Straits",
+        "gate": None,
+        "lat": 23.1, "lng": -82.4,
+        "keywords": ["cuba", "cuban", "havana", "guantanamo", "florida straits", "southern command", "southcom"]
     },
     {
         "theater": "Taiwan Strait & First Island Chain",
@@ -80,7 +89,7 @@ THEATER_LEXICON = [
         "theater": "Black Sea & Eastern Europe",
         "gate": "black_sea_war",
         "lat": 45.3, "lng": 34.1,
-        "keywords": ["black sea", "crimea", "novorossiysk", "sevastopol", "kerch", "caspian pipeline",
+        "keywords": ["ukraine", "ukrainian", "kyiv", "black sea", "crimea", "novorossiysk", "sevastopol", "kerch", "caspian pipeline",
                      "cpc terminal", "naval drone"]
     },
     {
@@ -100,7 +109,7 @@ THEATER_LEXICON = [
         "theater": "Eastern Med & Levant",
         "gate": None,
         "lat": 33.2, "lng": 35.1,
-        "keywords": ["levant", "israel", "lebanon", "gaza", "syria", "eastern mediterranean", "hezbollah"]
+        "keywords": ["israeli", "beirut", "lebanese", "syrian", "levant", "israel", "lebanon", "gaza", "syria", "eastern mediterranean", "hezbollah"]
     },
     {
         "theater": "Panama & Caribbean Basin",
@@ -201,7 +210,7 @@ THEATER_LEXICON = [
     },
     {
         "theater": "Indo-Pacific Semiconductor & Fab Supply Chain",
-        "gate": "taiwan_strait",
+        "gate": None,   # a chip-export story is not evidence about the strait
         "lat": 24.8, "lng": 121.0,
         "keywords": ["tsmc", "semiconductor", "asml", "wafer", "foundry", "hbm", "chip export", "fab"]
     },
@@ -272,6 +281,8 @@ def init_db():
                 default_lng REAL
             )
         """)
+        if "published" not in {r[1] for r in conn.execute("PRAGMA table_info(osint_cache)")}:
+            conn.execute("ALTER TABLE osint_cache ADD COLUMN published REAL")     # 28 Dec 2026
         conn.commit()
 
 
@@ -327,60 +338,78 @@ def read_capped(resp):
     return None if len(data) > MAX_FEED_BYTES else data
 
 
-def fetch_live_rss_events() -> List[Dict]:
-    events = []
-    now = time.time()
-    headers = {"User-Agent": "STRATCOM-GeoOSINT/4.4 (Local Research Terminal)"}
+NEWS_MAX_AGE_S = 7 * 24 * 3600   # older stories are dropped, so the wire never shows last month's news
+NEWS_MAX_EVENTS = 120
+FEED_STATUS: List[Dict] = []     # what each feed did on the last fetch; returned with the wire
 
-    all_feeds = list(RSS_FEEDS)
-    with sqlite3.connect(DB_PATH) as conn:
-        custom_rows = conn.execute("SELECT source_name, url, default_lat, default_lng FROM custom_rss_feeds").fetchall()
-        for r in custom_rows:
-            all_feeds.insert(0, (r[0], r[1], r[2], r[3]))
 
-    for source_name, url, def_lat, def_lng in all_feeds:
+def published_at(item) -> Optional[float]:
+    """The story's own publication time (RSS pubDate or dc:date), or None if it has none."""
+    text = (item.findtext("pubDate") or item.findtext("{http://purl.org/dc/elements/1.1/}date") or "").strip()
+    if not text:
+        return None
+    for parse in (parsedate_to_datetime, lambda t: datetime.fromisoformat(t.replace("Z", "+00:00"))):
         try:
-            if not is_public_url(url):
-                continue                                  # file://, LAN and localhost URLs are never fetched
-            req = urllib.request.Request(url, headers=headers)
-            with FEED_OPENER.open(req, timeout=4.5) as resp:
-                xml_bytes = read_capped(resp)
-            if xml_bytes is None:
-                continue
-            root = ET.fromstring(xml_bytes)
-            for item in root.findall(".//item")[:18]:
-                title = (item.findtext("title") or "").strip()
-                link = (item.findtext("link") or "").strip()
-                if not title:
-                    continue
-                match = classify_headline(title)
-                jitter_lat, jitter_lng = stable_jitter(title)
-                if match:
-                    events.append({
-                        "source": source_name,
-                        "title": title,
-                        "link": link,
-                        "theater": match["theater"],
-                        "gate": match["gate"],
-                        "lat": round(match["lat"] + jitter_lat, 3),
-                        "lng": round(match["lng"] + jitter_lng, 3),
-                        "fetched_at": now
-                    })
-                elif def_lat is not None and def_lng is not None:
-                    events.append({
-                        "source": source_name,
-                        "title": title,
-                        "link": link,
-                        "theater": "Custom OSINT / Domepolitical Wire",
-                        "gate": None,
-                        "lat": round(def_lat + jitter_lat, 3),
-                        "lng": round(def_lng + jitter_lng, 3),
-                        "fetched_at": now
-                    })
-        except Exception:
+            when = parse(text)
+            return (when if when.tzinfo else when.replace(tzinfo=timezone.utc)).timestamp()   # no zone given: UTC
+        except (TypeError, ValueError):
             continue
+    return None
 
-    return events[:40]
+
+def fetch_one_feed(feed, now):
+    """(events, status) for one feed. Never raises: a dead feed is reported, not hidden."""
+    source_name, url, def_lat, def_lng = feed
+    status = {"source": source_name, "ok": False, "stories": 0, "matched": 0, "error": None}
+    events = []
+    try:
+        if not is_public_url(url):
+            raise ValueError("not a public address")          # file://, LAN and localhost URLs are never fetched
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; STRATCOM-GeoOSINT/5.8; local research terminal)"})
+        with FEED_OPENER.open(req, timeout=8) as resp:
+            xml_bytes = read_capped(resp)
+        if xml_bytes is None:
+            raise ValueError("feed is larger than the size limit")
+        for item in ET.fromstring(xml_bytes).findall(".//item")[:60]:
+            title = (item.findtext("title") or "").strip()
+            link = (item.findtext("link") or "").strip()
+            when = published_at(item)
+            if not title or (when and now - when > NEWS_MAX_AGE_S):
+                continue
+            status["stories"] += 1
+            match = classify_headline(title)
+            jitter_lat, jitter_lng = stable_jitter(title)
+            if match:
+                theater, gate, lat, lng = match["theater"], match["gate"], match["lat"], match["lng"]
+            elif def_lat is not None and def_lng is not None:
+                theater, gate, lat, lng = "Custom OSINT / Domepolitical Wire", None, def_lat, def_lng
+            else:
+                continue
+            events.append({"source": source_name, "title": title, "link": link, "theater": theater, "gate": gate,
+                           "lat": round(lat + jitter_lat, 3), "lng": round(lng + jitter_lng, 3),
+                           "fetched_at": now, "published": min(when, now) if when else None})
+        status.update(ok=True, matched=len(events))
+    except Exception as e:
+        status["error"] = f"{type(e).__name__}: {e}"[:160]
+    return events, status
+
+
+def fetch_live_rss_events() -> List[Dict]:
+    """Every feed at once, newest story first."""
+    now = time.time()
+    with sqlite3.connect(DB_PATH) as conn:
+        custom = conn.execute("SELECT source_name, url, default_lat, default_lng FROM custom_rss_feeds").fetchall()
+    feeds = [tuple(r) for r in custom] + list(RSS_FEEDS)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(lambda f: fetch_one_feed(f, now), feeds))
+    FEED_STATUS[:] = [st for _, st in results]
+    seen, events = set(), []
+    for ev in sorted((e for evs, _ in results for e in evs), key=lambda e: -(e["published"] or 0)):
+        key = ev["title"].lower()
+        if key not in seen:
+            seen.add(key)
+            events.append(ev)
+    return events[:NEWS_MAX_EVENTS]
 
 
 class GateUpdatePayload(BaseModel):
@@ -489,21 +518,21 @@ def get_live_osint(force: bool = False):
         rows = conn.execute("SELECT * FROM osint_cache ORDER BY id ASC").fetchall()
 
         if rows and not force and (now - rows[0]["fetched_at"] < OSINT_TTL_SECONDS):
-            return {"cached": True, "count": len(rows), "events": [dict(r) for r in rows]}
+            return {"cached": True, "count": len(rows), "events": [dict(r) for r in rows], "feeds": FEED_STATUS}
 
         fresh_events = fetch_live_rss_events()
         if fresh_events:
             conn.execute("DELETE FROM osint_cache")
             for ev in fresh_events:
                 conn.execute(
-                    "INSERT INTO osint_cache (source, title, link, theater, gate, lat, lng, fetched_at) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (ev["source"], ev["title"], ev["link"], ev["theater"], ev["gate"], ev["lat"], ev["lng"], ev["fetched_at"])
+                    "INSERT INTO osint_cache (source, title, link, theater, gate, lat, lng, fetched_at, published) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (ev["source"], ev["title"], ev["link"], ev["theater"], ev["gate"], ev["lat"], ev["lng"], ev["fetched_at"], ev["published"])
                 )
             conn.commit()
-            return {"cached": False, "count": len(fresh_events), "events": fresh_events}
+            return {"cached": False, "count": len(fresh_events), "events": fresh_events, "feeds": FEED_STATUS}
 
-        return {"cached": True, "count": len(rows), "events": [dict(r) for r in rows]}
+        return {"cached": True, "count": len(rows), "events": [dict(r) for r in rows], "feeds": FEED_STATUS}
 
 
 @app.middleware("http")

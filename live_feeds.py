@@ -29,6 +29,8 @@ GDELT_TTL_S = 15 * 60
 AIS_URL = "wss://stream.aisstream.io/v0/stream"
 AIS_MAX_AGE_S = 30 * 60
 AIS_MAX_VESSELS = 6000
+AIS_SILENT_S = 180
+AIS_ENDS = 1798761600       # 1 Jan 2027 00:00 UTC
 AIS_BOXES = {       # [[lat, lon], [lat, lon]] corners, aisstream order
     "Suez / Red Sea / Bab el-Mandeb": [[10.0, 32.0], [31.5, 45.0]],
     "Gulf of Aden": [[10.0, 43.0], [16.0, 52.0]],
@@ -82,12 +84,13 @@ def gdelt_rows(tsv_text):
 def gdelt_points(events):
     """Group events by place and category -> map points (same shape the frontend draws)."""
     groups = {}
-    for e in events:
+    for e in sorted(events, key=lambda e: e["added"], reverse=True):      # newest links are the ones kept
         k = (round(e["lat"], 2), round(e["lng"], 2), e["label"])
         g = groups.setdefault(k, {"lat": k[0], "lng": k[1], "label": e["label"], "name": e["name"],
-                                  "count": 0, "mentions": 0, "articles": [], "_urls": set()})
+                                  "count": 0, "mentions": 0, "last": "", "articles": [], "_urls": set()})
         g["count"] += 1
         g["mentions"] += e["mentions"]
+        g["last"] = max(g["last"], e["added"])
         if e["url"].startswith("http") and e["url"] not in g["_urls"] and len(g["articles"]) < 5:
             g["_urls"].add(e["url"])
             host = urllib.parse.urlparse(e["url"]).netloc.replace("www.", "")
@@ -273,7 +276,14 @@ class Ais:
             s, w, n, e = bbox
             vs = [v for v in vs if s <= v["lat"] <= n and (w <= v["lng"] <= e if w <= e else v["lng"] >= w or v["lng"] <= e)]
         vs.sort(key=lambda v: -v["t"])
-        return {"status": self.status, "connected": self.connected, "error": self.error,
+        # Connected is not the same as working: aisstream can hold the line open and send nothing,
+        # and the service closes for good on 31 Dec 2026.
+        status, error = self.status, self.error
+        if now >= AIS_ENDS and not vs:
+            status, error = "ended", "aisstream.io shut down on 31 Dec 2026"
+        elif status == "live" and not self.vessels and now - (self.since or now) > AIS_SILENT_S:
+            status, error = "silent", "Connected, but aisstream.io is sending no ships. The service ends 31 Dec 2026."
+        return {"status": status, "connected": self.connected, "error": error,
                 "tracked": len(self.vessels), "returned": min(len(vs), limit), "messages": self.msgs,
                 "since": self.since, "boxes": AIS_BOXES,
                 "source": "aisstream.io (terrestrial AIS; coverage depends on shore receivers)",

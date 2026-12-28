@@ -2,7 +2,7 @@
 
 **A maritime chokepoint war-game and open-source-intelligence console.** You close a strait and watch global shipping reroute. Each nation has its own dossier, and live open-source feeds run in a side strip.
 
-> **Status: early prototype (v5.7).** This is a self-directed learning project and part of the TTech Energy tooling line. It is not an operational intelligence product. The scores are heuristic, and the constants they depend on are listed in the source.
+> **Status: early prototype (v5.8).** This is a self-directed learning project and part of the TTech Energy tooling line. It is not an operational intelligence product. The scores are heuristic, and the constants they depend on are listed in the source.
 
 ## What it does
 
@@ -11,6 +11,12 @@
 - **Nation dossiers.** Each country has a profile with macro indicators pulled live from the World Bank API.
 - **2D map and 3D globe.** It uses Leaflet for the flat map and a 3D globe view for routes and markers.
 - **OSINT backend.** A FastAPI and SQLite server (`launch.py`) caches RSS feeds and GDELT event files. The feeds in `live_feeds.py` are optional: GDELT events and live AIS ship positions (aisstream.io).
+
+## v5.8 (28 Dec 2026): current Flashpoints
+
+- **Flashpoints** is built from the last 24 hours of [GDELT](https://www.gdeltproject.org/) event reports, plus recent headlines when you run your own copy. Hand-written notes are kept apart as background. If the data stops, the list empties instead of going stale.
+- **The public site has live events.** It has no server, so `.github/workflows/live-events.yml` publishes the event file to the `live-data` branch about every 30 minutes (`tools/publish_events.py`).
+- **Gates** can follow ship counts and incident headlines where a copy has them, and each card says why it has its state. On the public site they are set by hand. Changing a gate starts your own scenario, which live data never alters.
 
 ## v5.7 (11 Dec 2026): add-on host
 

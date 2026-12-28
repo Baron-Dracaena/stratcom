@@ -5,9 +5,14 @@
 // GDELT or aisstream directly. Each feed has its own status, shown in the
 // LIVE strip in the bottom bar, so a dead feed is visible instead of silently stale.
 // Polling pauses while the tab is hidden and catches up when it becomes visible.
+// A hosted copy with no server (GitHub Pages) reads the event file that a scheduled job
+// publishes instead (.github/workflows/live-events.yml). It has no news wire or ships.
 // ============================================================================
 export const LIVE_BUILD = 'live-1';
 
+const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(globalThis.location?.hostname || 'localhost');
+export const EVENTS_FILE = 'https://raw.githubusercontent.com/Baron-Dracaena/stratcom/live-data/events.json';
+const EVENTS_MAX_AGE_S = 24 * 3600;
 const EVERY = { osint: 10 * 60e3, gdelt: 15 * 60e3, ais: 30e3 };
 // CAMEO root categories kept by live_feeds.py (GDELT 2.0 event exports)
 const GDELT_STYLE = { 'MASS VIOLENCE': '#C9443D', FIGHT: '#E07A3A', ASSAULT: '#E8955A', COERCION: '#A06DBE', PROTEST: '#D9A33A' };
@@ -29,6 +34,12 @@ async function getJSON(url) {
   const r = await fetch(url, { cache: 'no-store' });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
+}
+
+/** The published event file, or no points at all once it is a day old: old events must never look current. */
+export function checkEventsFile(d, nowS = Date.now() / 1000) {
+  const old = !(d?.fetched_at && nowS - d.fetched_at < EVENTS_MAX_AGE_S);
+  return old ? { ...d, status: 'out of date', points: [], error: 'The scheduled event update has not run for a day or more' } : d;
 }
 
 // ----------------------------------------------------------------------------
@@ -78,8 +89,15 @@ function chip(label, text, tone, title) {
 function renderStrip(el, st) {
   if (!el) return;
   const a = st.ais || {}, g = st.gdelt || {};
-  const aisTone = a.status === 'live' ? 'ok' : a.status === 'no_key' ? 'off' : a.status === 'reconnecting' || a.status === 'starting' ? 'warn' : 'bad';
-  const aisText = a.status === 'live' ? `${(a.tracked || 0).toLocaleString()} ships` : (a.status || '—').replace('_', ' ');
+  if (st.hosted) {                       // no server here: one feed, so one status
+    const ok = g.status === 'ok', late = Date.now() / 1000 - (g.fetched_at || 0) > 3 * 3600;
+    el.innerHTML = chip('EVENTS', ok ? `${(g.events || 0).toLocaleString()} · ${ago(g.fetched_at)} ago` : (g.status || 'loading'),
+      ok ? (late ? 'warn' : 'ok') : g.status ? 'bad' : 'warn',
+      g.error || 'GDELT event reports from the last 24 h, updated about every 30 minutes. The news wire and ship positions need your own copy of StratCom');
+    return;
+  }
+  const aisTone = a.status === 'live' ? 'ok' : a.status === 'no_key' || a.status === 'ended' ? 'off' : a.status === 'reconnecting' || a.status === 'starting' ? 'warn' : 'bad';
+  const aisText = a.status === 'live' ? `${(a.tracked || 0).toLocaleString()} ships` : a.status === 'silent' ? 'no ships' : (a.status || '—').replace('_', ' ');
   el.innerHTML =
     chip('NEWS', st.osintAt ? ago(st.osintAt) : 'no data',
          !st.osintAt ? 'bad' : Date.now() / 1000 - st.osintAt < 1800 ? 'ok' : 'warn',
@@ -99,23 +117,37 @@ function renderStrip(el, st) {
  * ctx: { map, layers: {gdelt, ais}, syncOsint: async (force) => void, stripEl }
  */
 export function initLiveFeeds(ctx) {
-  const st = { osintAt: null, gdelt: null, ais: null };
+  const st = { osintAt: null, gdelt: null, ais: null, hosted: false };
   const last = {};
   const due = k => !last[k] || Date.now() - last[k] >= EVERY[k];
 
+  async function getEvents() {
+    if (!st.hosted) {
+      try { return await getJSON('/api/gdelt/live'); } catch (e) {
+        if (LOOPBACK || !/HTTP 404/.test(String(e))) throw e;
+        st.hosted = true;
+        ctx.onHosted?.();
+      }
+    }
+    return checkEventsFile(await getJSON(EVENTS_FILE));
+  }
+
   const jobs = {
     osint: async () => {                     // an empty wire is "no data", never a fresh green stamp
+      if (st.hosted) return;
       const t = await ctx.syncOsint(false);
       st.osintAt = t || st.osintAt;
       st.osintEmpty = !t;
     },
     gdelt: async () => {
-      const d = await getJSON('/api/gdelt/live');
+      const d = await getEvents();
       st.gdelt = d;
       renderGdelt(ctx.layers.gdelt, d);
+      ctx.onGdelt?.(d);
       if (d.status === 'refreshing') last.gdelt = Date.now() - EVERY.gdelt + 20e3;   // re-check in 20 s
     },
     ais: async () => {
+      if (st.hosted) return;
       if (!ctx.map.hasLayer(ctx.layers.ais)) {                      // layer hidden: status only
         st.ais = await getJSON('/api/ais/live?limit=1');
         ctx.layers.ais.clearLayers();
@@ -136,6 +168,7 @@ export function initLiveFeeds(ctx) {
       last[k] = Date.now();
       try { await fn(); } catch (e) {
         const msg = String(e);
+        if (st.hosted) { st[k] = { status: 'unavailable', error: `The published event file could not be read (${msg})` }; continue; }
         st[k] = { ...(st[k] || {}), status: /HTTP 404/.test(msg) ? 'old server' : 'error',
                   error: /HTTP 404/.test(msg)
                     ? 'This StratCom server predates the live feeds (route missing). Close every running launch.py window and start it again.'

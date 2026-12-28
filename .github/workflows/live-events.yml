@@ -1,0 +1,49 @@
+# Refreshes the public site's live events (28 Dec 2026).
+# Every 30 minutes: download new GDELT event files, build events.json, and replace the single commit
+# on the live-data branch. Nothing on main changes, so the site isn't rebuilt and history doesn't grow.
+# GitHub may start a scheduled run late, and pauses schedules after 60 days without repository activity.
+name: Live events
+
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write        # only to push the live-data branch
+
+concurrency:
+  group: live-events
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: github.repository == 'Baron-Dracaena/stratcom'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+
+      - name: Restore the last 24 h of event files
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9      # v6.1.0
+        with:
+          path: .events
+          key: gdelt-${{ github.run_id }}
+          restore-keys: gdelt-
+
+      - name: Build events.json
+        run: python3 tools/publish_events.py --db .events/gdelt.db --out site/events.json
+
+      - name: Publish to the live-data branch
+        run: |
+          cd site
+          echo "Live event data for StratCom, replaced every 30 minutes. Source: The GDELT Project (https://www.gdeltproject.org/)." > README.md
+          git init --quiet -b live-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add events.json README.md
+          git commit --quiet -m "Events to $(date -u '+%Y-%m-%d %H:%M UTC')"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" push --quiet --force "https://github.com/${GITHUB_REPOSITORY}.git" live-data
+        env:
+          GH_TOKEN: ${{ github.token }}

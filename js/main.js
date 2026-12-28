@@ -15,7 +15,9 @@ import {
   fetchSovereignSites, saveSovereignSite, subscribeCustomRssFeed
 } from './api-osint.js';
 import { loadNationMacro, fmt } from './nation-macro.js';
-import { initLiveFeeds, ago } from './live-layers.js';
+import { initLiveFeeds, ago } from './live-layers.js?v=5.8.0';
+import { buildFlashpoints } from './flashpoints.js?v=5.8.0';
+import { liveGate, incidentHeadlines } from './live-gates.js?v=5.8.0';
 import { tierMark, weakest, macroTier } from './tiers.js?v=4.6.6';
 import { evaluateMarketImpact } from './market-engine.js?v=4.7.2';
 import { renderMarketPanel } from './market-panel.js?v=4.7.2';
@@ -37,7 +39,6 @@ const LABELS_BY_ZOOM = { 2: 12, 3: 22 };
 /* Phone layout (same breakpoint as the CSS dock/sheet). Decided once at load. */
 const PHONE = window.matchMedia('(max-width: 1023px)').matches;
 const SIM_HOURS_PER_SEC = 3;
-const FEED_CONTEST_THRESHOLD = 3;
 // Real-world gate states as curated in intel-store.js, captured once at module
 // load, before saved war-game states are applied, so ◉ LIVE can always return here.
 const LIVE_GATE_BASELINE = Object.fromEntries(CHOKEPOINTS.map(c => [c.id, c.state]));
@@ -53,6 +54,10 @@ const state = {
   basemapMode: 'dark', // 'dark' | 'sat'
   globe3dActive: false,
   osintEvents: [],
+  gdeltPoints: [],
+  traffic: [],               // ship counts per gate, from an add-on (addonHost.setTraffic)
+  hosted: false,             // true when this copy has no server (js/live-layers.js finds out)
+  gateMode: 'live',          // 'live': gates follow the data; 'scenario': the user's own board, never overwritten
   layers: {
     graticule: L.layerGroup(),
     corridors: L.layerGroup(),
@@ -460,8 +465,6 @@ function renderConflicts() {
       .addTo(state.layers.conflicts);
   });
 
-  const badge = document.getElementById('theaterCount');
-  if (badge) badge.textContent = `${CONFLICTS.length} THEATERS`;
 }
 
 async function syncLiveOsintWire(force = false) {
@@ -469,7 +472,7 @@ async function syncLiveOsintWire(force = false) {
   if (!data.events || !data.events.length) return null;
   state.osintEvents = data.events;
   renderConflicts();
-  renderLeftBladeLists();
+  if (!applyLiveGates()) renderLeftBladeLists();
   return Math.max(...data.events.map(e => +e.fetched_at || 0)) || null;   // when the backend fetched the wire
 }
 
@@ -547,7 +550,7 @@ document.addEventListener('click', ev => {
 });
 
 function feedHitsForGate(gateId) {
-  return state.osintEvents.filter(ev => ev.gate === gateId).length;
+  return incidentHeadlines(gateId, state.osintEvents).length;
 }
 
 /* Screen boxes of the gate labels that got a full label this zoom; nation
@@ -1016,12 +1019,11 @@ async function renderDossier() {
 // ----------------------------------------------------------------------------
 function renderLeftBladeLists() {
   const gateCard = cp => {
-    const hits = feedHitsForGate(cp.id);
-    const suggest = hits >= FEED_CONTEST_THRESHOLD && cp.state === 'open';
-    const signal = hits === 0 ? '' : `
-      <div class="feed-signal ${suggest ? '' : 'quiet'}">
-        <span>FEED: ${hits} hit${hits === 1 ? '' : 's'}${suggest ? ' → suggests CONTESTED' : ''}</span>
-        ${suggest ? `<button class="btn-apply-signal" data-gate="${cp.id}" data-state="contested">Apply</button>` : ''}
+    const hits = feedHitsForGate(cp.id), live = liveStateOf(cp);
+    const differs = state.gateMode === 'scenario' && live.state !== cp.state;
+    const signal = `
+      <div class="feed-signal ${differs || live.basis !== 'baseline' ? '' : 'quiet'}">
+        <span>${state.gateMode === 'scenario' ? `Live says ${live.state}: ` : live.basis === 'baseline' ? '' : 'Live: '}${escapeHtml(live.why)}${hits && live.basis !== 'news' ? `. ${hits} incident headline${hits === 1 ? '' : 's'} in 3 days` : ''}</span>
       </div>`;
 
     return `
@@ -1073,36 +1075,62 @@ function renderLeftBladeLists() {
     }).join('')}
   ` : '';
 
-  // 5B. Flashpoints: live wire above the baseline theaters
+  // 5B. Flashpoints: what is happening now (js/flashpoints.js), then the wire, then hand-written background
+  const { active, quiet } = buildFlashpoints(CONFLICTS, state.gdeltPoints, state.osintEvents);
+  const small = 'font-family:var(--font-mono);font-size:9.5px;';
+  const link = (url, text) => `<a href="${escapeHtml(safeUrl(url))}" target="_blank" rel="noopener noreferrer" style="color:#ECE6D8;display:block;font-size:11.5px;line-height:1.35;margin-top:5px;">${escapeHtml(text)}</a>`;
+  const activeCard = f => {
+    const heads = [...f.heads].sort((a, b) => b.published - a.published).slice(0, 2).map(h => link(h.link, `${h.title} (${h.source}, ${ago(h.published)} ago)`));
+    const links = f.links.filter(l => l.headline).slice(0, Math.max(0, 3 - heads.length)).map(l => link(l.url, `${l.headline} (${l.host}, ${ago(l.t)} ago)`));
+    const counts = [f.events ? `${f.events} event report${f.events === 1 ? '' : 's'}, ${f.mentions} mentions` : '', f.heads.length ? `${f.heads.length} headline${f.heads.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+    return `
+    <div class="intel-card" style="border-color:rgba(226,100,92,0.45);cursor:pointer;" data-c-lat="${+f.lat}" data-c-lng="${+f.lng}">
+      <div class="card-head">
+        <span class="card-title">${escapeHtml(f.name)}</span>
+        <span style="${small}color:#E2645C;white-space:nowrap;">${f.isNew ? 'NEW · ' : ''}${ago(f.last)} ago</span>
+      </div>
+      <div style="${small}color:#E59A3A;">${counts}</div>
+      ${heads.join('')}${links.join('')}
+    </div>`;
+  };
+  const liveOn = state.gdeltPoints.length || state.osintEvents.length;
+  const activeHtml = active.length ? `
+      <div class="section-banner" style="margin-top:8px;color:#E2645C;">
+        <span>Happening now</span>
+        <span class="prov-tag">last 24 h of reports</span>
+      </div>
+      ${active.map(activeCard).join('')}
+      <p class="helper-copy">Places and event types are machine-read from news and can be wrong. Open the source before relying on one. Events: <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer" style="color:#ECE6D8;">The GDELT Project</a>.</p>`
+    : `<p class="helper-copy" style="margin-top:8px;">${liveOn ? 'No active reports in the last 24 hours.' : 'No live reports right now, so the notes below are background only.'}</p>`;
   const wireHtml = state.osintEvents.length ? `
       <div class="section-banner" style="margin-top:8px;color:#E59A3A;">
-        <span>Live RSS / OSINT &amp; domepolitical wire</span>
-        <span>${state.osintEvents.length} HITS</span>
+        <span>News wire</span>
+        <span>${state.osintEvents.length} stories</span>
       </div>
-      ${state.osintEvents.slice(0, 12).map(ev => `
+      ${state.osintEvents.slice(0, 15).map(ev => `
         <div class="intel-card" style="border-color:rgba(229,154,58,0.35);cursor:pointer;" data-c-lat="${+ev.lat}" data-c-lng="${+ev.lng}">
           <div class="card-head">
-            <span style="font-family:var(--font-mono);font-size:9px;color:#E59A3A;">${escapeHtml(ev.source)}</span>
-            <span style="font-family:var(--font-mono);font-size:9px;color:#ECE6D8;">${escapeHtml(ev.theater)}</span>
+            <span style="${small}color:#E59A3A;">${escapeHtml(ev.source)}${ev.published ? ` · ${ago(ev.published)} ago` : ''}</span>
+            <span style="${small}color:#ECE6D8;">${escapeHtml(ev.theater)}</span>
           </div>
-          <div style="font-size:11.5px;font-weight:500;color:#ECE6D8;line-height:1.35;">${escapeHtml(ev.title)}</div>
+          ${link(ev.link, ev.title)}
         </div>
-      `).join('')}
+      `).join('')}` : '';
+  const quietHtml = quiet.length ? `
       <div class="section-banner" style="margin-top:10px;">
-        <span>Baseline kinetic theaters</span>
+        <span>Background theatres</span>
         <span class="prov-tag">${DATA_VINTAGE.conflicts}</span>
-      </div>` : '';
-
-  document.getElementById('conflictList').innerHTML = sovHtml + wireHtml + CONFLICTS.map(c => `
-    <div class="intel-card" style="cursor:pointer;" data-c-lat="${c.lat}" data-c-lng="${c.lng}">
+      </div>` + quiet.map(c => `
+    <div class="intel-card" style="cursor:pointer;opacity:.78;" data-c-lat="${c.lat}" data-c-lng="${c.lng}">
       <div class="card-head">
         <span class="card-title">${c.name}</span>
-        <span style="font-family:var(--font-mono);font-size:9.5px;color:#E2645C;">SEV ${c.severity} · ${SEVERITY_LABELS[c.severity]}</span>
+        <span style="${small}color:#A9B0C2;">${c.asOf ? `written ${c.asOf}` : 'undated'}</span>
       </div>
-      <div style="font-family:var(--font-mono);font-size:9.5px;color:#E59A3A;margin-bottom:4px;">${c.intensity}</div>
       <div style="font-size:11px;color:#A9B0C2;">${c.summary}</div>
-    </div>
-  `).join('');
+    </div>`).join('') : '';
+  document.getElementById('conflictList').innerHTML = activeHtml + wireHtml + sovHtml + quietHtml;
+  const badge = document.getElementById('theaterCount');
+  if (badge) badge.textContent = liveOn ? `${active.length} ACTIVE` : 'BACKGROUND';
 
   // 5C. Blocs
   document.getElementById('blocGrid').innerHTML = BLOC_GROUPS.map(g => `
@@ -1246,11 +1274,49 @@ function startKinematicLoop() {
 // ----------------------------------------------------------------------------
 let currentMobilePanel = 'map';
 
+// Gates are either LIVE (they follow ship counts and news, js/live-gates.js) or a SCENARIO (the
+// user's own board). A scenario is saved, and live data never changes it.
+const liveStateOf = cp => liveGate(cp.id, LIVE_GATE_BASELINE[cp.id] || 'open', { traffic: state.traffic, news: state.osintEvents });
+
+/** In LIVE mode, move every gate to its live state. Returns true if it redrew the views. */
+function applyLiveGates() {
+  if (state.gateMode !== 'live') return false;
+  let changed = false;
+  CHOKEPOINTS.forEach(cp => {
+    const s = liveStateOf(cp).state;
+    if (cp.state !== s) { cp.state = s; changed = true; }
+  });
+  if (changed) syncAllViews();
+  gateNote();
+  return changed;
+}
+
+/** First change by hand: keep the whole board as it stands, so live updates can't alter the scenario. */
+function startScenario() {
+  if (state.gateMode === 'scenario') return;
+  state.gateMode = 'scenario';
+  CHOKEPOINTS.forEach(cp => persistGateState(cp.id, cp.state));
+}
+
+function gateNote(lead) {
+  const note = document.getElementById('gateRandomNote');
+  if (!note) return;
+  const live = state.gateMode === 'live';
+  const n = st => CHOKEPOINTS.filter(c => c.state === st).length;
+  note.classList.toggle('live', live);
+  const byHand = state.hosted && CHOKEPOINTS.every(c => liveStateOf(c).basis === 'baseline');      // the public copy has no counts or news
+  note.innerHTML = `${lead || (!live ? 'YOUR SCENARIO' : byHand ? 'BASELINE' : 'LIVE')}: <b>${n('blockaded')}</b> blockaded, <b>${n('contested')}</b> contested, ${n('open')} open.` +
+    `<br/><span style="opacity:.75;">${live ? `${byHand ? 'Gate states here are set by hand, not live.' : 'Gates follow ship counts and news where there are any.'} Change one to start your own scenario.` : 'Live updates will not change this board. Choose Live to go back.'}</span>`;
+  note.hidden = false;
+}
+
 function setGateState(gateId, newState) {
   const gate = CHOKEPOINTS.find(c => c.id === gateId);
   if (!gate || !['open', 'contested', 'blockaded'].includes(newState)) return;
+  startScenario();
   gate.state = newState;
   persistGateState(gate.id, gate.state);
+  gateNote();
   syncAllViews();
 }
 
@@ -1629,46 +1695,26 @@ function initUIControls() {
   // 7A. ALL OPEN: peacetime counterfactual. Persisted explicitly so a reload
   //     shows the same thing instead of silently falling back to the baseline.
   document.getElementById('btnResetGates').addEventListener('click', () => {
+    state.gateMode = 'scenario';
     CHOKEPOINTS.forEach(c => { c.state = 'open'; persistGateState(c.id, 'open'); });
-    document.getElementById('gateRandomNote').hidden = true;
+    gateNote('ALL OPEN');
     syncAllViews();
   });
 
-  // 7B. LIVE: restore the real-world baseline, then escalate any gate still
-  //     OPEN that the live RSS/GDELT wire has flagged past the threshold.
+  // 7B. LIVE: drop the scenario and follow the data again.
   document.getElementById('btnLiveGates').addEventListener('click', async () => {
     await resetPersistedGates();
-    const escalated = [];
-    CHOKEPOINTS.forEach(c => {
-      c.state = LIVE_GATE_BASELINE[c.id] || 'open';
-      if (c.state === 'open' && feedHitsForGate(c.id) >= FEED_CONTEST_THRESHOLD) {
-        c.state = 'contested';
-        escalated.push(c.shortName);
-        persistGateState(c.id, 'contested');
-      }
-    });
-    const count = st => CHOKEPOINTS.filter(c => c.state === st).length;
-    const note = document.getElementById('gateRandomNote');
-    note.classList.add('live');
-    note.innerHTML = `LIVE CONDITIONS: <b>${count('blockaded')}</b> blockaded, <b>${count('contested')}</b> contested, ${count('open')} open` +
-      (escalated.length ? `. Feed-escalated: <b>${escalated.join(', ')}</b>.` : '.') +
-      `<br/><span style="opacity:.7;">Baseline: ${DATA_VINTAGE.conflicts}${escalated.length ? ` + live wire (≥${FEED_CONTEST_THRESHOLD} hits)` : ''}</span>`;
-    note.hidden = false;
-    syncAllViews();
+    state.gateMode = 'live';
+    if (!applyLiveGates()) syncAllViews();
   });
 
   document.getElementById('btnRandomGates').addEventListener('click', () => {
     const roll = () => { const r = Math.random(); return r < 0.55 ? 'open' : r < 0.85 ? 'contested' : 'blockaded'; };
     let states;
     do { states = CHOKEPOINTS.map(roll); } while (states.every(st => st === 'open'));
+    state.gateMode = 'scenario';
     CHOKEPOINTS.forEach((c, i) => { c.state = states[i]; persistGateState(c.id, c.state); });
-    const count = st => states.filter(x => x === st).length;
-    const blocked = CHOKEPOINTS.filter(c => c.state === 'blockaded').map(c => c.shortName);
-    const note = document.getElementById('gateRandomNote');
-    note.classList.remove('live');
-    note.innerHTML = `RANDOM CRISIS: <b>${count('blockaded')}</b> blockaded, <b>${count('contested')}</b> contested, ${count('open')} open` +
-      (blocked.length ? `. Closed: <b>${blocked.join(', ')}</b>.` : '.');
-    note.hidden = false;
+    gateNote('RANDOM CRISIS');
     syncAllViews();
   });
 
@@ -1730,7 +1776,10 @@ function initUIControls() {
   document.getElementById('btnOpenFeedModal').addEventListener('click', openModal);
   document.getElementById('btnAddFeedInline').addEventListener('click', openModal);
   document.getElementById('btnCloseFeedModal').addEventListener('click', closeModal);
-  document.getElementById('btnForceSyncOsint').addEventListener('click', () => syncLiveOsintWire(true));
+  document.getElementById('btnForceSyncOsint').addEventListener('click', async () => {
+    if (!state.hosted) await syncLiveOsintWire(true);
+    liveFeeds?.refresh();
+  });
 
   document.querySelectorAll('[data-mod-tab]').forEach(tab => {
     tab.addEventListener('click', () => {
@@ -1936,6 +1985,8 @@ const addonHost = {
   L, state, escapeHtml, ago,
   get map() { return map; },
   sync: () => syncAllViews(),
+  /** Ship counts per gate: [{ gate, name, vs_normal, through }]. They drive the LIVE gate states. */
+  setTraffic: list => { state.traffic = list || []; if (!applyLiveGates()) renderLeftBladeLists(); },
   switchTab: key => switchBladeTab('left', key),
   flyTo: (lat, lng, z) => (state.globe3dActive && globe3d ? globe3d.flyTo(lat, lng, z) : map.flyTo([lat, lng], z, { duration: 1.3 })),
 
@@ -2035,6 +2086,8 @@ const addonHost = {
   }
 };
 
+let liveFeeds = null;
+
 async function loadAddons() {
   let modules = [];
   try {
@@ -2077,9 +2130,11 @@ window.addEventListener('DOMContentLoaded', async () => {
   initDelegatedClicks();
 
   const savedGates = await fetchPersistedGates();
+  state.gateMode = Object.keys(savedGates).length ? 'scenario' : 'live';
   CHOKEPOINTS.forEach(cp => {
     if (['open', 'contested', 'blockaded'].includes(savedGates[cp.id])) cp.state = savedGates[cp.id];
   });
+  gateNote();
 
   renderConflicts();
   initAutonomousVessels();
@@ -2102,10 +2157,12 @@ window.addEventListener('DOMContentLoaded', async () => {
     phone: PHONE, setSnap: s => setMobileSnap(s), closeMenus: () => closePhoneMenus(),
     openPanel: (k, s) => openMobilePanel(k, s)
   } }));
-  initLiveFeeds({
+  liveFeeds = initLiveFeeds({
     map,
     layers: { gdelt: state.layers.gdelt, ais: state.layers.ais },
     syncOsint: force => syncLiveOsintWire(force),
+    onHosted: () => { state.hosted = true; gateNote(); },
+    onGdelt: d => { state.gdeltPoints = d.points || []; renderLeftBladeLists(); },
     stripEl: document.getElementById('liveStrip')
   });
   loadAddons();
