@@ -109,7 +109,7 @@ function checkModuleBuilds() {
       tag.title = `Old cached files: ${stale.join(', ')}`;
     }
   } else if (tag) {
-    tag.textContent = 'Geo-OSINT v5.0';
+    tag.textContent = 'Geo-OSINT v5.8';
   }
 }
 
