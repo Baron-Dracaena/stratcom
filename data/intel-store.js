@@ -17,7 +17,7 @@ export { BLOCS, BLOC_GROUPS } from './blocs.js';
 export const DATA_VINTAGE = {
   nations: 'hand-entered est.',
   chokepointFlows: 'EIA / industry figures, mixed years',
-  conflicts: 'hand-curated baseline',
+  conflicts: 'written by hand, not live',
   vesselBurn: 'approximate, order-of-magnitude'
 };
 
@@ -39,9 +39,9 @@ export const CHOKEPOINTS = [
     name: 'Strait of Hormuz',
     shortName: 'HORMUZ',
     lat: 26.56, lng: 56.25,
-    dailyFlow: '20.9M bbl/d Crude & 20% Global LNG',
-    state: 'open',
-    desc: 'Primary Persian Gulf hydrocarbon export artery.'
+    dailyFlow: 'Before the 2026 closure: 20.9M bbl/d crude & 20% of global LNG',
+    state: 'contested',
+    desc: 'Main Persian Gulf oil and gas export route. Closed to normal commercial traffic since 28 Feb 2026; some ships still cross (as of 28 Dec 2026).'
   },
   {
     id: 'malacca',
@@ -1172,9 +1172,9 @@ export const CONFLICTS = [
   {
     id: 'hormuz_gulf',
     name: 'Strait of Hormuz & Gulf of Oman',
-    lat: 26.2, lng: 56.5, radiusKm: 260,
-    severity: 3, intensity: 'TANKER SEIZURE / EW SPOOFING',
-    summary: 'GPS/AIS electronic warfare jamming and fast-attack craft shadow operations on VLCC tankers.',
+    lat: 26.2, lng: 56.5, radiusKm: 260, asOf: '28 Dec 2026',
+    severity: 5, intensity: 'WAR // ATTACKS ON SHIPPING',
+    summary: 'Closed to normal commercial traffic since 28 Feb 2026 in the US/Israel–Iran war. UK maritime authorities put December traffic about 80% below normal, with repeated attacks on tankers.',
     impactedGate: 'hormuz'
   },
   {
@@ -1227,10 +1227,10 @@ export const CONFLICTS = [
   },
   {
     id: 'cuba_crisis',
-    name: 'Cuba Fuel & Grid Collapse',
-    lat: 22.6, lng: -80.5, radiusKm: 260,
-    severity: 2, intensity: 'US FUEL BLOCKADE // GRID FAILURE',
-    summary: 'A Jan 2026 US executive order threatened tariffs on any country shipping fuel to Cuba; diesel and fuel oil ran out by May and island-wide blackouts followed in July.',
+    name: 'Cuba',
+    lat: 22.6, lng: -80.5, radiusKm: 330, asOf: '28 Dec 2026',
+    severity: 4, intensity: 'US AIRSTRIKES // FUEL BLOCKADE',
+    summary: 'The US struck military sites in Havana Harbor on 28 Dec 2026, after a year of US pressure on fuel shipments and island-wide blackouts.',
     impactedGate: null
   },
   {
