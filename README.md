@@ -1,8 +1,10 @@
-# STRATCOM // GEO-OSINT
+# BASILISK // GEO-OSINT
+
+*Formerly StratCom, renamed 28 Dec 2026. The repository, database and settings keep the old name so existing copies keep working.*
 
 **A maritime chokepoint war-game and open-source-intelligence console.** You close a strait and watch global shipping reroute. Each nation has its own dossier, and live open-source feeds run in a side strip.
 
-> **Status: early prototype (v5.8).** This is a self-directed learning project and part of the TTech Energy tooling line. It is not an operational intelligence product. The scores are heuristic, and the constants they depend on are listed in the source.
+> **Status: early prototype (v5.9).** This is a self-directed learning project and part of the TTech Energy tooling line. It is not an operational intelligence product. The scores are heuristic, and the constants they depend on are listed in the source.
 
 ## What it does
 
@@ -27,7 +29,7 @@
 
 - **Never stuck:** `Esc`, the Back button or a click outside closes whatever is on top. Mouse wheel scrolls the theatre and layer rows; popups scroll and stay clear of the panels.
 - **Phone:** map details open as a swipe-away card; pull a panel down to close it, up to expand it.
-- **Desktop:** collapse either side panel (`[` `]`) to give the map room. **Monitor mode** (`a`, or `/?monitor`) turns StratCom into a wall display. `f` fullscreen. Installable as an app from Chrome/Edge.
+- **Desktop:** collapse either side panel (`[` `]`) to give the map room. **Monitor mode** (`a`, or `/?monitor`) turns Basilisk into a wall display. `f` fullscreen. Installable as an app from Chrome/Edge.
 
 ## v5.0 (7 Dec 2026)
 
@@ -93,7 +95,7 @@ python tools/build_analogs.py     # writes data/market-analogs.json
 
 **Your own watchlist.** Copy `watchlist.example.txt` to `watchlist.txt` and list your funds, one per line (`SYMBOL, label`, or `fred:SERIES, label, bp` for a FRED yield). Run `python tools/build_analogs.py`. Your funds appear as a "Your watchlist" rung and as rows in every table. `watchlist.txt` and its results (`data/*.local.json`) are gitignored and never leave your machine. If you publish by copying files rather than with git, leave those out too.
 
-StratCom outputs scenarios only. It uses Alpaca's market-data host and nothing else, and `tests/test_market_boundary.py` fails if any trading host, order path or trading SDK appears in the code.
+Basilisk outputs scenarios only. It uses Alpaca's market-data host and nothing else, and `tests/test_market_boundary.py` fails if any trading host, order path or trading SDK appears in the code.
 
 ## Data sources
 

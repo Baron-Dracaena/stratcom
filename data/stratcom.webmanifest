@@ -1,6 +1,6 @@
 {
-  "name": "STRATCOM Geo-OSINT",
-  "short_name": "STRATCOM",
+  "name": "BASILISK Geo-OSINT",
+  "short_name": "BASILISK",
   "description": "Maritime chokepoint war-game and open-source intelligence console (prototype).",
   "start_url": "../",
   "scope": "../",

@@ -51,7 +51,7 @@ FETCH_AFTER_DAYS = 45           # calendar days fetched after t0 (covers +20 tra
 BASKET_BEFORE_DAYS = 400        # a basket member must have data from t0 - this...
 BASKET_AFTER_DAYS = 40          # ...to t0 + this, or it is dropped (covers +20 trading days over holidays)
 END_SLACK_DAYS = 4              # a member whose last bar is this close to the window end still counts
-USER_AGENT = "StratCom-analogs/1.0"
+USER_AGENT = "Basilisk-analogs/1.0"
 WATCH_MAX = 40                  # most funds a watchlist may hold
 SYMBOL_RE = re.compile(r"^[A-Z0-9][A-Z0-9.\-]{0,11}$")
 

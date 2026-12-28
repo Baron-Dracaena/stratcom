@@ -1,5 +1,5 @@
 # ============================================================================
-# STRATCOM v4.5 // LIVE FEEDS: GDELT EVENTS, AIS SHIPS
+# BASILISK v4.5 // LIVE FEEDS: GDELT EVENTS, AIS SHIPS
 # ============================================================================
 # Everything here runs on YOUR machine (the browser never talks to these services):
 #   GDELT 2.0      geocoded conflict/protest events from the 15-min event exports
@@ -118,7 +118,7 @@ class Gdelt:
 
     @staticmethod
     def _get(url, timeout=40):
-        req = urllib.request.Request(url, headers={"User-Agent": "STRATCOM-GeoOSINT/4.5"})
+        req = urllib.request.Request(url, headers={"User-Agent": "BASILISK-GeoOSINT/4.5"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read()
 

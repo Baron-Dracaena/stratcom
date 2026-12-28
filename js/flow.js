@@ -1,7 +1,7 @@
 // ============================================================================
 // LAYER 7: v5.1 FLOW LAYER (7 Dec 2026)
 // ============================================================================
-// Makes StratCom move like an app on every input: mouse wheel, trackpad, thumb, keyboard,
+// Makes Basilisk move like an app on every input: mouse wheel, trackpad, thumb, keyboard,
 // and the Back button. Like ux.js it computes nothing: it moves scroll positions, closes
 // what is open, and clicks the same buttons the HUD has.
 //
@@ -330,7 +330,7 @@ function sheetGestures() {
 }
 
 // ----------------------------------------------------------------------------
-// 6. MONITOR MODE: StratCom as a wall display or a second-screen background
+// 6. MONITOR MODE: Basilisk as a wall display or a second-screen background
 // ----------------------------------------------------------------------------
 const monitor = {
   el: null, timer: 0, clock: 0, lock: null, i: 0, hadHud: false,

@@ -1,5 +1,5 @@
 /* ============================================================================
-   STRATCOM v5.1 // FLOW (7 Dec 2026)
+   BASILISK v5.1 // FLOW (7 Dec 2026)
    Loaded last. Goes with js/flow.js: scroll cues, the phone info card, collapsible
    blades, monitor mode, and the scroll / touch fixes the audit found.
    ============================================================================ */
@@ -188,7 +188,7 @@ body.flow-monitor #map::before {      /* deeper vignette so the clock reads over
 }
 
 /* ----------------------------------------------------------------------------
-   CLEAR VIEW (v5.5): the STRATCOM title is a button that hides every bar and
+   CLEAR VIEW (v5.5): the BASILISK title is a button that hides every bar and
    panel, leaving the title floating on a transparent background over the map.
    Map attribution stays (OpenStreetMap licence). Click the title or press Esc.
    ---------------------------------------------------------------------------- */

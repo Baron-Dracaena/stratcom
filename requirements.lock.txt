@@ -1,5 +1,5 @@
 # ====================================================================
-# 01. requirements.lock.txt — STRATCOM
+# 01. requirements.lock.txt — BASILISK
 # Exact versions + SHA-256 hashes, frozen from the working .venv
 # (Python 3.14 / Windows x64). Generated 2026-11-03.
 # Install:  .venv\Scripts\python -m pip install --require-hashes -r requirements.lock.txt

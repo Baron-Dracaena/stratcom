@@ -3,7 +3,7 @@ publish_events.py - write the last 24 h of GDELT events to one JSON file (28 Dec
 
     python tools/publish_events.py --db .events/gdelt.db --out site/events.json
 
-The hosted copy of StratCom has no server, so a scheduled GitHub job
+The hosted copy of Basilisk has no server, so a scheduled GitHub job
 (.github/workflows/live-events.yml) runs this and publishes the file for js/live-layers.js.
 It uses the same code as launch.py (live_feeds.py). GDELT only: no RSS headlines, ship
 positions, ship counts or keys go into the file. Standard library only.

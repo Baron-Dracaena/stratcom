@@ -1,5 +1,5 @@
 # ============================================================================
-# STRATCOM v4.5 // FASTAPI + SQLITE OSINT & SOVEREIGN TELEMETRY CORE (+ live feeds: live_feeds.py)
+# BASILISK v4.5 // FASTAPI + SQLITE OSINT & SOVEREIGN TELEMETRY CORE (+ live feeds: live_feeds.py)
 # ============================================================================
 
 import hashlib
@@ -41,7 +41,7 @@ GateId = Literal["bab_el_mandeb", "hormuz", "malacca", "taiwan_strait", "turkish
                  "danish_straits", "danube", "black_sea_war", "odesa_corridor", "russia_rail", "sudan_war"]
 GateState = Literal["open", "contested", "blockaded"]
 
-app = FastAPI(title="STRATCOM v4.4 // FastAPI & SQLite OSINT Core")
+app = FastAPI(title="BASILISK v4.4 // FastAPI & SQLite OSINT Core")
 
 # ----------------------------------------------------------------------------
 # 2. THEATER LEXICON (whole-word keyword matching + Domepolitical/Economic)
@@ -365,7 +365,7 @@ def fetch_one_feed(feed, now):
     try:
         if not is_public_url(url):
             raise ValueError("not a public address")          # file://, LAN and localhost URLs are never fetched
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; STRATCOM-GeoOSINT/5.8; local research terminal)"})
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; BASILISK-GeoOSINT/5.8; local research terminal)"})
         with FEED_OPENER.open(req, timeout=8) as resp:
             xml_bytes = read_capped(resp)
         if xml_bytes is None:
@@ -436,7 +436,7 @@ class CustomFeedPayload(BaseModel):
 
 @app.get("/api/health")
 def health_check():
-    return {"status": "ONLINE", "engine": "STRATCOM FastAPI + SQLite v4.4", "timestamp": time.time()}
+    return {"status": "ONLINE", "engine": "BASILISK FastAPI + SQLite v4.4", "timestamp": time.time()}
 
 
 @app.get("/api/wargame/gates")
@@ -550,7 +550,7 @@ def serve_index():
 
 # ----------------------------------------------------------------------------
 # OPTIONAL ADD-ONS (private/addons.py): extra API routes, startup notes and browser modules.
-# StratCom runs the same without them.
+# Basilisk runs the same without them.
 # ----------------------------------------------------------------------------
 ADDON_MODULES: List[str] = []
 ADDON_NOTES: List[str] = []
@@ -605,7 +605,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
 if __name__ == "__main__":
     lan_ip = get_lan_ip()
     print("\n" + "=" * 66)
-    print(" STRATCOM v4.5 // FASTAPI + SQLITE GEOPOLITICAL COMMAND ONLINE")
+    print(" BASILISK v4.5 // FASTAPI + SQLITE GEOPOLITICAL COMMAND ONLINE")
     print(f" -> Desktop Terminal : http://localhost:{PORT}")
     if HOST not in ("127.0.0.1", "localhost"):
         print(f" -> Mobile Wi-Fi HUD : http://{lan_ip}:{PORT}")
@@ -619,7 +619,7 @@ if __name__ == "__main__":
     print("=" * 66 + "\n")
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         if probe.connect_ex(("127.0.0.1", PORT)) == 0:
-            sys.exit(f"\nPort {PORT} is already in use (probably an earlier STRATCOM window).\n"
+            sys.exit(f"\nPort {PORT} is already in use (probably an earlier BASILISK window).\n"
                      f"Close it with Ctrl+C, or in PowerShell run:\n"
                      f"  Stop-Process -Id (Get-NetTCPConnection -LocalPort {PORT} -State Listen).OwningProcess -Force\n")
     uvicorn.run(app, host=HOST, port=PORT, log_level="warning")

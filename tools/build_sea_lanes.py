@@ -1,5 +1,5 @@
 # ============================================================================
-# STRATCOM // SEA-LANE GEOMETRY BUILDER
+# BASILISK // SEA-LANE GEOMETRY BUILDER
 #    Routes every maritime edge in data/intel-store.js through a real
 #    maritime network (searoute, built on the Eurostat MARNET shipping-lane
 #    graph) and writes data/sea-lanes.js: true sailing distance + a
@@ -51,7 +51,7 @@ ALWAYS_FORBIDDEN = ["northwest", "bering"]
 ALL_GATED = sorted({p for ps in GATE_PASSAGES.values() for p in ps})
 
 # Per-edge extra allowances: searoute files the Dardanelles under
-# 'bosporus', but in STRATCOM only the Bosphorus itself is gated.
+# 'bosporus', but in BASILISK only the Bosphorus itself is gated.
 EDGE_ALLOW = {
     ("N_GREECE", "N_TR_IST"): ["bosporus"],
     ("N_GR_THESS", "N_TR_IST"): ["bosporus"],

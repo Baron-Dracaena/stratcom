@@ -99,7 +99,7 @@ const SYMBOLS = [
 // ----------------------------------------------------------------------------
 const TERMS = [
   { title: 'ROUTING & WAR-GAME', items: [
-    ['Chokepoint', 'also: gate', 'A narrow passage that a large share of trade must use, such as a strait or canal. STRATCOM models each one as a gate on the route network.', 'WAR-GAME GATES'],
+    ['Chokepoint', 'also: gate', 'A narrow passage that a large share of trade must use, such as a strait or canal. BASILISK models each one as a gate on the route network.', 'WAR-GAME GATES'],
     ['Interdiction', '', 'Stopping or denying movement through a place. Setting a gate to BLOCKADED is interdiction in the model.', 'WAR-GAME GATES'],
     ['Open / Contested / Blockaded', 'gate states', `Open: normal cost. Contested: passable at ${CONTESTED_COST_MULT}× cost with a security penalty. Blockaded: removed from the network.`, 'WAR-GAME GATES'],
     ['LIVE', 'button', 'Returns every gate to the curated real-world baseline, then raises any open gate to CONTESTED if the news feeds mention it at least three times.', 'WAR-GAME GATES'],
@@ -116,7 +116,7 @@ const TERMS = [
     ['Mode shift', '', 'The sea route still exists but is now dearer than going overland.', 'CORRIDOR CHEMISTRY'],
     ['Waypoint chain', '', 'The ordered list of nodes the active route passes through, with a tag on each non-sea leg (RAIL, ROAD, RIVER, PIPELINE).', 'CORRIDOR CHEMISTRY'],
     ['Handoff', 'also: transshipment', `Cargo changing from one mode to another. Each one adds dwell time: about ${TRANSFER_DAYS.road} days at a road handoff and ${TRANSFER_DAYS.land} days elsewhere.`, 'CORRIDOR CHEMISTRY'],
-    ['Sovereign node', 'STRATCOM term', 'A site you add yourself. "Sovereign" here means "yours"; it does not refer to a state.', '+ LIVE FEED'],
+    ['Sovereign node', 'BASILISK term', 'A site you add yourself. "Sovereign" here means "yours"; it does not refer to a state.', '+ LIVE FEED'],
     ['Sim speed', '1x, 15x, 45x', 'How fast the simulated fleets move. At 1x, one second of real time is three hours of simulated time.', 'bottom bar']
   ] },
   { title: 'SHIPPING & FREIGHT', items: [
@@ -138,7 +138,7 @@ const TERMS = [
     ['Port handling', 'also: terminal handling', 'The cost of loading or unloading at a port, included wherever a sea leg starts or ends.', 'freight model']
   ] },
   { title: 'SCORING', items: [
-    ['Corridor chemistry', 'STRATCOM term', 'A 0 to 100 score for how well a trade pairing works under the current gate states. It is this tool\'s own heuristic, not an industry metric. See the SCORING tab.', 'CORRIDOR CHEMISTRY'],
+    ['Corridor chemistry', 'BASILISK term', 'A 0 to 100 score for how well a trade pairing works under the current gate states. It is this tool\'s own heuristic, not an industry metric. See the SCORING tab.', 'CORRIDOR CHEMISTRY'],
     ['Tier', 'S, A, B, C, D', 'A letter grade for the chemistry score. S is 84 or more, A 72, B 58, C 45, D below 45.', 'CORRIDOR CHEMISTRY'],
     ['Pillar', '', 'One of the four sub-scores that make up chemistry: economic, alignment, security, logistics.', 'CORRIDOR CHEMISTRY'],
     ['Complementary flows', '', 'Commodity families that one side exports and the other imports, read from the two dossiers.', 'CORRIDOR CHEMISTRY'],
@@ -154,11 +154,11 @@ const TERMS = [
     ['RSS', 'also: wire, dispatch', 'A news feed format. The backend stores headlines and links only and matches them to theatres by keyword.', 'FLASHPOINTS'],
     ['Feed hit', '', 'A headline that mentions a gate. Three or more suggests the gate should be CONTESTED; you decide whether to apply it.', 'gate cards'],
     ['GDELT', 'Global Database of Events, Language, and Tone', 'A public project that machine-reads world news and codes it into events with a place. Fast and broad, and often wrong on location or category.', 'GDELT layer'],
-    ['CAMEO', 'Conflict and Mediation Event Observations', 'The coding scheme GDELT uses. STRATCOM keeps five categories: protest, coercion, assault, fight, mass violence.', 'GDELT layer'],
+    ['CAMEO', 'Conflict and Mediation Event Observations', 'The coding scheme GDELT uses. BASILISK keeps five categories: protest, coercion, assault, fight, mass violence.', 'GDELT layer'],
     ['AIS', 'Automatic Identification System', 'The radio transponder ships broadcast their position on. The free feed here comes from shore receivers, so coverage thins out at sea, and a ship can switch AIS off or falsify it.', 'LIVE AIS layer'],
     ['MMSI', 'Maritime Mobile Service Identity', 'The nine-digit number that identifies a ship\'s AIS transponder.', 'AIS popup'],
     ['SOG / COG / HDG', 'speed, course, heading', 'Speed over ground, course over ground (direction of travel), and heading (where the bow points).', 'AIS popup'],
-    ['Domepolitical', 'STRATCOM term', 'This tool\'s own label for domestic news that bears on your sites: grid, infrastructure, property. It is not a standard term.', '+ LIVE FEED'],
+    ['Domepolitical', 'BASILISK term', 'This tool\'s own label for domestic news that bears on your sites: grid, infrastructure, property. It is not a standard term.', '+ LIVE FEED'],
     ['HLS', '.m3u8', 'A common live-video stream format. A site can carry a link to one.', '+ LIVE FEED']
   ] },
   { title: 'ECONOMY & ALLIANCES', items: [
@@ -222,7 +222,7 @@ function scoringHtml() {
 
 function dataHtml() {
   return `
-    <div class="legend-note"><b>Not for navigation or operational use.</b> STRATCOM is a TTech Energy prototype built on public data and simulation. It is not affiliated with any government or armed force, and it holds no classified or private information.</div>
+    <div class="legend-note"><b>Not for navigation or operational use.</b> BASILISK is a TTech Energy prototype built on public data and simulation. It is not affiliated with any government or armed force, and it holds no classified or private information.</div>
     <div class="legend-group"><h3>Where the data comes from</h3>
       <table class="legend-table"><thead><tr><th>What</th><th>Source</th><th>How fresh</th></tr></thead><tbody>
         <tr><td>Nation macro figures</td><td>World Bank Open Data; hand-entered where the Bank has none</td><td>Latest reported year, tagged per figure (${DATA_VINTAGE.nations} where tagged "est.")</td></tr>

@@ -1,5 +1,5 @@
 """
-test_security.py - STRATCOM server hardening (24 Nov 2026).
+test_security.py - BASILISK server hardening (24 Nov 2026).
 
 Runs the real launch.py from a throwaway copy of the app, so the real stratcom.db is never touched.
 

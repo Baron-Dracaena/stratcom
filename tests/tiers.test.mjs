@@ -51,7 +51,7 @@ test('an unknown tier renders nothing rather than a wrong mark', () => {
 });
 
 // =============================================================================
-// 4. STRATCOM'S OWN PROVENANCE TAGS -> TIERS
+// 4. BASILISK'S OWN PROVENANCE TAGS -> TIERS
 // =============================================================================
 test('World Bank figures are measured, hand-entered ones placeholder, missing unknown', () => {
   assert.equal(macroTier('WB 2024'), 'measured');

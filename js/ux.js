@@ -59,7 +59,7 @@ function intro() {
   el.className = 'v5-intro';
   el.innerHTML = `<div class="box">
       <div class="orbit"><i></i><i></i><i></i><b></b></div>
-      <div class="mark">STRATCOM</div><div class="sub">Geo-OSINT · TTech Energy</div>
+      <div class="mark">BASILISK</div><div class="sub">Geo-OSINT · TTech Energy</div>
       <div class="lines"></div><div class="bar"><i></i></div>
       <div class="skip">press any key to skip</div></div>`;
   document.body.appendChild(el);

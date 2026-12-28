@@ -1,5 +1,5 @@
 # ============================================================================
-# STRATCOM // NATION MACRO BUILDER (World Bank WDI)
+# BASILISK // NATION MACRO BUILDER (World Bank WDI)
 #    Pulls the latest available value + year for each indicator, for every
 #    nation in data/nations.js, and writes data/nations-macro.json.
 #    The app merges that file at startup; every figure shows its source year.
@@ -56,7 +56,7 @@ def read_iso3():
 # 3. FETCH ONE INDICATOR FOR ALL COUNTRIES (handles paging + retries)
 # ----------------------------------------------------------------------------
 def fetch_json(url, tries=3):
-    req = urllib.request.Request(url, headers={"User-Agent": "STRATCOM-GeoOSINT/3.5 (nation builder)"})
+    req = urllib.request.Request(url, headers={"User-Agent": "BASILISK-GeoOSINT/3.5 (nation builder)"})
     for attempt in range(1, tries + 1):
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:

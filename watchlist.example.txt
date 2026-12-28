@@ -1,4 +1,4 @@
-# StratCom watchlist example. Copy to watchlist.txt (gitignored) and list your own funds.
+# Basilisk watchlist example. Copy to watchlist.txt (gitignored) and list your own funds.
 # One per line: SYMBOL[, label[, unit]]   unit = pct (default), bp or pt
 # Prefix fred: for a FRED series, e.g. a yield in basis points.
 # Then run: python tools/build_analogs.py

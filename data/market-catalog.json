@@ -1,5 +1,5 @@
 {
-  "about": "StratCom market impact layer: sectors, series and historical analog events. Read by tools/build_analogs.py, which writes data/market-analogs.json. Hand-edited; see docs/superpowers/specs/2026-12-05-market-impact-layer-design.md.",
+  "about": "Basilisk market impact layer: sectors, series and historical analog events. Read by tools/build_analogs.py, which writes data/market-analogs.json. Hand-edited; see docs/superpowers/specs/2026-12-05-market-impact-layer-design.md.",
   "sectors": [
     {
       "id": "crude",

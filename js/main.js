@@ -102,14 +102,14 @@ function checkModuleBuilds() {
   const stale = Object.entries(builds).filter(([, b]) => b !== APP_BUILD).map(([f]) => f);
   const tag = document.getElementById('brandVer');
   if (stale.length) {
-    console.warn(`[STRATCOM] Stale cached modules (expected build ${APP_BUILD}):`, stale);
+    console.warn(`[BASILISK] Stale cached modules (expected build ${APP_BUILD}):`, stale);
     if (tag) {
       tag.textContent = 'Stale cache: hard-refresh (Ctrl+Shift+R)';
       tag.style.color = '#E2645C';
       tag.title = `Old cached files: ${stale.join(', ')}`;
     }
   } else if (tag) {
-    tag.textContent = 'Geo-OSINT v5.8';
+    tag.textContent = 'Geo-OSINT v5.9';
   }
 }
 
@@ -181,7 +181,7 @@ function initMap() {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
       });
       map.removeLayer(tileLayers.dark); tileLayers.dark = osm; osm.addTo(map); osm.bringToBack();
-      console.warn('STRATCOM: dark basemap unavailable, using filtered OSM');
+      console.warn('BASILISK: dark basemap unavailable, using filtered OSM');
     });
   }
 
@@ -522,7 +522,7 @@ function renderMarketImpact() {
       el.innerHTML = viewToggleHtml(marketView) + renderMarketPanel(impact, marketAnalogs);
     }
   } catch (err) {
-    console.error('[STRATCOM] Market panel failed:', err);
+    console.error('[BASILISK] Market panel failed:', err);
     el.innerHTML = `<div class="intel-card mkt-warn"><div class="card-title">Market panel error</div><div class="mkt-summary">${escapeHtml(err.message)}</div></div>`;
   }
 }
@@ -711,7 +711,7 @@ function renderChemistryAndRoute() {
   try {
     renderChemistryAndRouteInner();
   } catch (err) {
-    console.error('[STRATCOM] Chemistry panel failed:', err);
+    console.error('[BASILISK] Chemistry panel failed:', err);
     document.getElementById('chemistryOutput').innerHTML = `
       <div class="intel-card" style="border-color:#E2645C;background:rgba(110,34,38,0.28);">
         <div class="card-title" style="color:#EFA49E;">Chemistry engine error</div>
@@ -1499,7 +1499,7 @@ function openMobilePanel(panelKey, snap = 'split') {
     conflicts: 'Flashpoints & live feeds',
     blocs: 'Alliances & economic blocs'
   };
-  document.getElementById('mobileSheetTitle').textContent = titles[panelKey] || ADDON_PANEL_TITLES[panelKey] || 'STRATCOM';
+  document.getElementById('mobileSheetTitle').textContent = titles[panelKey] || ADDON_PANEL_TITLES[panelKey] || 'BASILISK';
   hostPanelInSheet(panelKey);
   setMobileSnap(snap);
 }
@@ -1583,7 +1583,7 @@ function syncAllViews() {
   renderChemistryAndRoute();
   renderMarketImpact();
   recomputeVesselRoutes();
-  addonHooks.sync.forEach(fn => { try { fn(); } catch (e) { console.warn('[STRATCOM] add-on sync hook failed:', e); } });
+  addonHooks.sync.forEach(fn => { try { fn(); } catch (e) { console.warn('[BASILISK] add-on sync hook failed:', e); } });
 }
 
 // ----------------------------------------------------------------------------
@@ -1833,7 +1833,7 @@ function initUIControls() {
 
     if (file.name.endsWith('.json') || file.name.endsWith('.geojson')) {
       const data = JSON.parse(text);
-      if (addonHooks.upload.some(fn => { try { return fn(data, file) === true; } catch (e) { console.warn('[STRATCOM] add-on upload hook failed:', e); return false; } })) {
+      if (addonHooks.upload.some(fn => { try { return fn(data, file) === true; } catch (e) { console.warn('[BASILISK] add-on upload hook failed:', e); return false; } })) {
         // An add-on recognised and took the file
         fi.value = '';
         closeModal();
@@ -1887,7 +1887,7 @@ function initUIControls() {
     closeModal();
   });
 
-  // 8B2. Clear view: the STRATCOM title hides every bar and panel so the whole map shows
+  // 8B2. Clear view: the BASILISK title hides every bar and panel so the whole map shows
   //      (for working on the map or taking screenshots). Click it again, or press Esc, to restore.
   const brandBtn = document.getElementById('brandTitle');
   const setClearView = on => {
@@ -1938,7 +1938,7 @@ function initUIControls() {
 
 // 8E. ADD-ON HOST
 // Optional modules listed by GET /api/addons (served from the gitignored private/web folder).
-// Each exports register(host) and touches StratCom only through `host`, so the console runs
+// Each exports register(host) and touches Basilisk only through `host`, so the console runs
 // the same with or without them. Used by the private add-ons.
 const addonHooks = { sync: [], upload: [], search: [] };
 const ADDON_SITE_GROUPS = {};   // group label -> glyph, for the origin / destination lists
@@ -2099,7 +2099,7 @@ async function loadAddons() {
       const mod = await import(url);
       if (typeof mod.register === 'function') await mod.register(addonHost);
     } catch (e) {
-      console.warn(`[STRATCOM] add-on ${url} failed to load:`, e);
+      console.warn(`[BASILISK] add-on ${url} failed to load:`, e);
     }
   }
 }

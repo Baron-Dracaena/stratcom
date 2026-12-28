@@ -1,5 +1,5 @@
 """
-test_market_boundary.py - StratCom outputs scenarios only; nothing in it can trade (5 Dec 2026).
+test_market_boundary.py - Basilisk outputs scenarios only; nothing in it can trade (5 Dec 2026).
 
 Scans the app's own code for any route to a brokerage: Alpaca's trading hosts, order or
 position paths, trading SDKs, and Schwab (licensed content that must stay out of a public repo).

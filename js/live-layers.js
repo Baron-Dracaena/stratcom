@@ -1,7 +1,7 @@
 // ============================================================================
 // LAYER 4E: LIVE FEEDS (OSINT auto-refresh, GDELT events, live AIS)
 // ============================================================================
-// Polls StratCom's own backend (launch.py + live_feeds.py); the browser never calls
+// Polls Basilisk's own backend (launch.py + live_feeds.py); the browser never calls
 // GDELT or aisstream directly. Each feed has its own status, shown in the
 // LIVE strip in the bottom bar, so a dead feed is visible instead of silently stale.
 // Polling pauses while the tab is hidden and catches up when it becomes visible.
@@ -93,7 +93,7 @@ function renderStrip(el, st) {
     const ok = g.status === 'ok', late = Date.now() / 1000 - (g.fetched_at || 0) > 3 * 3600;
     el.innerHTML = chip('EVENTS', ok ? `${(g.events || 0).toLocaleString()} · ${ago(g.fetched_at)} ago` : (g.status || 'loading'),
       ok ? (late ? 'warn' : 'ok') : g.status ? 'bad' : 'warn',
-      g.error || 'GDELT event reports from the last 24 h, updated about every 30 minutes. The news wire and ship positions need your own copy of StratCom');
+      g.error || 'GDELT event reports from the last 24 h, updated about every 30 minutes. The news wire and ship positions need your own copy of Basilisk');
     return;
   }
   const aisTone = a.status === 'live' ? 'ok' : a.status === 'no_key' || a.status === 'ended' ? 'off' : a.status === 'reconnecting' || a.status === 'starting' ? 'warn' : 'bad';
@@ -171,7 +171,7 @@ export function initLiveFeeds(ctx) {
         if (st.hosted) { st[k] = { status: 'unavailable', error: `The published event file could not be read (${msg})` }; continue; }
         st[k] = { ...(st[k] || {}), status: /HTTP 404/.test(msg) ? 'old server' : 'error',
                   error: /HTTP 404/.test(msg)
-                    ? 'This StratCom server predates the live feeds (route missing). Close every running launch.py window and start it again.'
+                    ? 'This Basilisk server predates the live feeds (route missing). Close every running launch.py window and start it again.'
                     : msg };
       }
     }

@@ -41,7 +41,7 @@ export function tierMark(tier, why = '') {
 }
 
 // =============================================================================
-// 3. STRATCOM PROVENANCE -> TIER
+// 3. BASILISK PROVENANCE -> TIER
 // =============================================================================
 // nation-macro.js tags each figure 'WB <year>' (World Bank), 'est.' (hand-entered) or null.
 export function macroTier(prov) {

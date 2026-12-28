@@ -10,7 +10,7 @@ import { WITHHELD_NOTE } from './market-engine.js';
 // ----------------------------------------------------------------------------
 // 1. COPY AND FORMATTING
 // ----------------------------------------------------------------------------
-export const FOOTER = 'Historical reaction, not a forecast. StratCom outputs scenarios only.';
+export const FOOTER = 'Historical reaction, not a forecast. Basilisk outputs scenarios only.';
 export const NOTHING_MOVED = 'No series moved outside its normal range.';
 const WINDOWS = [1, 5, 20];
 const MINUS = '−';
