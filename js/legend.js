@@ -102,7 +102,7 @@ const TERMS = [
     ['Chokepoint', 'also: gate', 'A narrow passage that a large share of trade must use, such as a strait or canal. BASILISK models each one as a gate on the route network.', 'WAR-GAME GATES'],
     ['Interdiction', '', 'Stopping or denying movement through a place. Setting a gate to BLOCKADED is interdiction in the model.', 'WAR-GAME GATES'],
     ['Open / Contested / Blockaded', 'gate states', `Open: normal cost. Contested: passable at ${CONTESTED_COST_MULT}× cost with a security penalty. Blockaded: removed from the network.`, 'WAR-GAME GATES'],
-    ['LIVE', 'button', 'Returns every gate to the curated real-world baseline, then raises any open gate to CONTESTED if the news feeds mention it at least three times.', 'WAR-GAME GATES'],
+    ['Reset', 'button', 'Clears your scenario and restores the manual gate baseline. When available, ship counts and recent incident headlines can adjust individual gates. The public events map does not set gate states.', 'WAR-GAME GATES'],
     ['Randomize', 'button', 'Sets every gate at random (mostly open, some contested, a few blockaded) to produce a crisis to study.', 'WAR-GAME GATES'],
     ['All open', 'button', 'Sets every gate to OPEN. This is the peacetime counterfactual, not the real world.', 'WAR-GAME GATES'],
     ['Dijkstra', 'shortest-path algorithm', 'The method that finds the cheapest path through a network. Here "cheapest" means lowest freight plus time cost, which is not always the shortest distance.', 'CORRIDOR CHEMISTRY'],
@@ -242,7 +242,7 @@ function dataHtml() {
         <tr><td class="n">AIS</td><td>Shore receivers miss most of the open ocean. Absence of a dot is not absence of a ship, and a transponder can be off or falsified.</td></tr>
         <tr><td class="n">GDELT</td><td>Machine-coded and machine-located from news text. Read the source before trusting the place or the category.</td></tr>
         <tr><td class="n">News</td><td>Headlines are matched to theatres by keyword. A marker sits on the theatre, not on the event.</td></tr>
-        <tr><td class="n">Gates</td><td>Gate states are yours to set. LIVE restores a curated baseline; it is not a real-time closure feed.</td></tr>
+        <tr><td class="n">Gates</td><td>Gate states are simulation inputs. The baseline is set manually. Gates influenced by traffic or news show their source. Only a person can set a blockade.</td></tr>
         <tr><td class="n">Score</td><td>Chemistry, freight, transit days, fuel and war risk are heuristics with the constants shown on the SCORING tab.</td></tr>
       </tbody></table>
     </div>`;

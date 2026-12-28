@@ -178,7 +178,7 @@ function items() {
   const btn = (id, title, sub, ic = '›') => { const b = document.getElementById(id); if (b) push('Action', ic, title, sub, () => b.click(), 1); };
   btn('btnToggleHUD', 'Hide / show the panels', 'key h');
   btn('btnOpenLegend', 'Legend and glossary', 'key ?');
-  btn('btnLiveGates', 'Gates to live conditions', 'war-game');
+  btn('btnLiveGates', 'Reset gates to default settings', 'war-game');
   btn('btnRandomGates', 'Randomize every gate', 'war-game', '⚄');
   btn('btnResetGates', 'Open every gate', 'war-game');
   btn('btnOpenFeedModal', 'Add a feed or a site', 'live feed', '+');

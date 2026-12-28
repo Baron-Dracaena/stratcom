@@ -328,3 +328,18 @@ body.clean-view .atlas-mark { display: none; }
   .mkt-seg { min-height: 36px; font-size: 12px; }
   .mkt-rung-table .mkt-pin { width: 36px; height: 36px; }
 }
+
+/* Gate sources and scenarios */
+#gateRandomNote {
+  padding: 9px 11px;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+#gateRandomNote.default-gates {
+  background: var(--atlas-field);
+  border-color: var(--atlas-rule);
+  color: var(--text-secondary);
+}
+#gateRandomNote strong { color: var(--text-primary); }
+#gateRandomNote .gate-source { display: block; margin-top: 3px; }
+#chokepointList .feed-signal { font-size: 11px; line-height: 1.4; }

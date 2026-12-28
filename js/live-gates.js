@@ -30,5 +30,5 @@ export function liveGate(gateId, baseline, { traffic = [], news = [], nowS = Dat
   if (baseline === 'open' && hits.length >= HEADLINES_CONTESTED) {
     return { state: 'contested', basis: 'news', why: `${hits.length} incident headlines in 3 days` };
   }
-  return { state: baseline, basis: 'baseline', why: 'set by hand, not live' };
+  return { state: baseline, basis: 'baseline', why: 'Manual baseline' };
 }

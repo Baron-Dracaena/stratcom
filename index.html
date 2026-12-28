@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="./css/hud.css?v=5.7.1" />
   <link rel="stylesheet" href="./css/skin-v5.css?v=5.0.0" />
   <link rel="stylesheet" href="./css/flow.css?v=5.1.0" />
-  <link rel="stylesheet" href="./css/atlas.css?v=2" />
+  <link rel="stylesheet" href="./css/atlas.css?v=3" />
 
   <!-- Installable as a desktop / phone app (Chrome, Edge: install icon in the address bar) -->
   <link rel="manifest" href="./data/stratcom.webmanifest" />
@@ -104,12 +104,12 @@
       <div class="section-banner">
         <span>Maritime chokepoints</span>
         <span class="banner-actions">
-          <button class="btn-reset btn-live" id="btnLiveGates" title="Follow the data: gates move with ship counts and news. Drops your scenario">LIVE</button>
+          <button class="btn-reset" id="btnLiveGates" title="Clear your scenario and restore the default gate settings">Reset</button>
           <button class="btn-reset btn-dice" id="btnRandomGates" title="Randomize every gate (weighted: mostly open, some contested, a few blockaded)">Randomize</button>
           <button class="btn-reset" id="btnResetGates" title="Set every gate to OPEN (peacetime counterfactual)">All open</button>
         </span>
       </div>
-      <p class="helper-copy">Change a gate to model its effect on shipping routes and risk. Choose <b>Live</b> to follow current data.</p>
+      <p class="helper-copy">Change a gate to see how shipping routes and risk respond.</p>
       <div class="random-note" id="gateRandomNote" hidden></div>
       <div id="chokepointList" class="stack-list"></div>
     </div>
@@ -378,9 +378,9 @@
   <!-- External Leaflet JS, MapLibre GL JS (for 3D Globe) + Modular ES6 Entrypoint -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
-  <script type="module" src="./js/ux.js?v=5.0.0"></script>
+  <script type="module" src="./js/ux.js?v=5.9.3"></script>
   <script type="module" src="./js/flow.js?v=5.7.1"></script>
-  <script type="module" src="./js/main.js?v=5.9.2"></script>
-  <script type="module" src="./js/legend.js?v=4.6.6"></script>
+  <script type="module" src="./js/main.js?v=5.9.3"></script>
+  <script type="module" src="./js/legend.js?v=5.9.3"></script>
 </body>
 </html>

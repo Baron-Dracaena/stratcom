@@ -17,7 +17,7 @@ import {
 import { loadNationMacro, fmt } from './nation-macro.js';
 import { initLiveFeeds, ago } from './live-layers.js?v=5.9.1';
 import { buildFlashpoints } from './flashpoints.js?v=5.8.0';
-import { liveGate, incidentHeadlines } from './live-gates.js?v=5.8.0';
+import { liveGate, incidentHeadlines } from './live-gates.js?v=5.9.3';
 import { tierMark, weakest, macroTier } from './tiers.js?v=4.6.6';
 import { evaluateMarketImpact } from './market-engine.js?v=4.7.2';
 import { renderMarketPanel } from './market-panel.js?v=4.7.2';
@@ -40,7 +40,7 @@ const LABELS_BY_ZOOM = { 2: 12, 3: 22 };
 const PHONE = window.matchMedia('(max-width: 1023px)').matches;
 const SIM_HOURS_PER_SEC = 3;
 // Real-world gate states as curated in intel-store.js, captured once at module
-// load, before saved war-game states are applied, so ◉ LIVE can always return here.
+// load, before saved war-game states are applied, so Reset can always return here.
 const LIVE_GATE_BASELINE = Object.fromEntries(CHOKEPOINTS.map(c => [c.id, c.state]));
 const TOOLTIP_REFRESH_MS = 250;
 
@@ -1019,12 +1019,20 @@ async function renderDossier() {
 // ----------------------------------------------------------------------------
 function renderLeftBladeLists() {
   const gateCard = cp => {
-    const hits = feedHitsForGate(cp.id), live = liveStateOf(cp);
-    const differs = state.gateMode === 'scenario' && live.state !== cp.state;
-    const signal = `
-      <div class="feed-signal ${differs || live.basis !== 'baseline' ? '' : 'quiet'}">
-        <span>${state.gateMode === 'scenario' ? `Live says ${live.state}: ` : live.basis === 'baseline' ? '' : 'Live: '}${escapeHtml(live.why)}${hits && live.basis !== 'news' ? `. ${hits} incident headline${hits === 1 ? '' : 's'} in 3 days` : ''}</span>
-      </div>`;
+    const reference = liveStateOf(cp);
+    const manual = reference.basis === 'baseline';
+    const scenario = state.gateMode === 'scenario';
+    const hits = feedHitsForGate(cp.id);
+    const details = [];
+    if (scenario) details.push(`${manual ? 'Baseline' : 'Estimate'} · ${reference.state}`);
+    if (!manual) details.push(reference.why);
+    if (hits && reference.basis !== 'news') {
+      details.push(`${hits} incident headline${hits === 1 ? '' : 's'} in 3 days`);
+    }
+    const quiet = manual && (!scenario || reference.state === cp.state);
+    const signal = details.length
+      ? `<div class="feed-signal ${quiet ? 'quiet' : ''}"><span>${escapeHtml(details.join(' · '))}</span></div>`
+      : '';
 
     return `
     <div class="intel-card gate-card st-${cp.state}">
@@ -1301,12 +1309,20 @@ function startScenario() {
 function gateNote(lead) {
   const note = document.getElementById('gateRandomNote');
   if (!note) return;
-  const live = state.gateMode === 'live';
+  const scenario = state.gateMode === 'scenario';
   const n = st => CHOKEPOINTS.filter(c => c.state === st).length;
-  note.classList.toggle('live', live);
-  const byHand = state.hosted && CHOKEPOINTS.every(c => liveStateOf(c).basis === 'baseline');      // the public copy has no counts or news
-  note.innerHTML = `${lead || (!live ? 'YOUR SCENARIO' : byHand ? 'BASELINE' : 'LIVE')}: <b>${n('blockaded')}</b> blockaded, <b>${n('contested')}</b> contested, ${n('open')} open.` +
-    `<br/><span style="opacity:.75;">${live ? `${byHand ? 'Gate states here are set by hand, not live.' : 'Gates follow ship counts and news where there are any.'} Change one to start your own scenario.` : 'Live updates will not change this board. Choose Live to go back.'}</span>`;
+  let title = lead || 'Your scenario';
+  let source = 'Choose Reset to discard your changes and restore the default gate settings.';
+  if (!scenario) {
+    const assisted = CHOKEPOINTS.filter(c => liveStateOf(c).basis !== 'baseline').length;
+    title = assisted ? 'Estimated conditions' : 'Manual baseline';
+    source = assisted
+      ? `Traffic or news informs ${assisted} of ${CHOKEPOINTS.length} gates. Other gates use the manual baseline.`
+      : 'These starting conditions are set by hand. Gate changes are simulated.';
+  }
+  note.classList.toggle('default-gates', !scenario);
+  note.innerHTML = `<strong>${escapeHtml(title)}</strong> · ${n('blockaded')} blockaded, ${n('contested')} contested, ${n('open')} open` +
+    `<span class="gate-source">${escapeHtml(source)}</span>`;
   note.hidden = false;
 }
 
@@ -1697,11 +1713,11 @@ function initUIControls() {
   document.getElementById('btnResetGates').addEventListener('click', () => {
     state.gateMode = 'scenario';
     CHOKEPOINTS.forEach(c => { c.state = 'open'; persistGateState(c.id, 'open'); });
-    gateNote('ALL OPEN');
+    gateNote('All open scenario');
     syncAllViews();
   });
 
-  // 7B. LIVE: drop the scenario and follow the data again.
+  // 7B. Reset: clear the scenario and reapply the available gate sources.
   document.getElementById('btnLiveGates').addEventListener('click', async () => {
     await resetPersistedGates();
     state.gateMode = 'live';
@@ -1714,7 +1730,7 @@ function initUIControls() {
     do { states = CHOKEPOINTS.map(roll); } while (states.every(st => st === 'open'));
     state.gateMode = 'scenario';
     CHOKEPOINTS.forEach((c, i) => { c.state = states[i]; persistGateState(c.id, c.state); });
-    gateNote('RANDOM CRISIS');
+    gateNote('Random scenario');
     syncAllViews();
   });
 
