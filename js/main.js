@@ -15,7 +15,7 @@ import {
   fetchSovereignSites, saveSovereignSite, subscribeCustomRssFeed
 } from './api-osint.js';
 import { loadNationMacro, fmt } from './nation-macro.js';
-import { initLiveFeeds, ago } from './live-layers.js?v=5.8.0';
+import { initLiveFeeds, ago } from './live-layers.js?v=5.9.1';
 import { buildFlashpoints } from './flashpoints.js?v=5.8.0';
 import { liveGate, incidentHeadlines } from './live-gates.js?v=5.8.0';
 import { tierMark, weakest, macroTier } from './tiers.js?v=4.6.6';

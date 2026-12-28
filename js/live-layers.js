@@ -91,8 +91,10 @@ function renderStrip(el, st) {
   const a = st.ais || {}, g = st.gdelt || {};
   if (st.hosted) {                       // no server here: one feed, so one status
     const ok = g.status === 'ok', late = Date.now() / 1000 - (g.fetched_at || 0) > 3 * 3600;
-    el.innerHTML = chip('EVENTS', ok ? `${(g.events || 0).toLocaleString()} · ${ago(g.fetched_at)} ago` : (g.status || 'loading'),
-      ok ? (late ? 'warn' : 'ok') : g.status ? 'bad' : 'warn',
+    const group = el.closest('.kin-group');         // nothing current to report: hide the status and its divider
+    [group, group?.previousElementSibling].forEach(x => { if (x) x.style.display = ok ? '' : 'none'; });
+    if (!ok) return;
+    el.innerHTML = chip('EVENTS', `${(g.events || 0).toLocaleString()} · ${ago(g.fetched_at)} ago`, late ? 'warn' : 'ok',
       g.error || 'GDELT event reports from the last 24 h, updated about every 30 minutes. The news wire and ship positions need your own copy of Basilisk');
     return;
   }
